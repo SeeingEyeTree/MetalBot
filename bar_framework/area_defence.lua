@@ -99,7 +99,7 @@ function M.New(o)
         return a
     end
 
-    local TH = THm.New{ cfg = PartCfg(THm, "threats", C.THREATS, o.label), TM = TM, EI = EI, UQ = UQ, MM = MM, allyID = o.allyID, areas = Areas }
+    local TH = THm.New{ cfg = PartCfg(THm, "threats", C.THREATS, o.label), TM = TM, EI = EI, UQ = UQ, MM = MM, allyID = o.allyID, teamID = myTeamID, areas = Areas }
     TH.cfg.COVER_MULT = C.COVER_MULT
     local army = DA.New{ cfg = PartCfg(DA, "army", C.ARMY, o.label), ARMY = ARMY, UQ = UQ, MM = MM, CA = CA, combatUnits = o.combatUnits,
                          musterPool = o.musterPool, responding = responding, hist = TH.Hist }

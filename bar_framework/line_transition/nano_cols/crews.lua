@@ -25,6 +25,7 @@ function M.Install(X)
     local CB, Clock = X.CB, X.Clock
     local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
     local AT = VFS.Include("LuaUI/Widgets/bar_framework/air_transport.lua")
+    local TBm = VFS.Include("LuaUI/Widgets/bar_framework/transport_broker.lua")
 
     local function Echo(T, fmt, ...) Spring.Echo(string.format("[NC] %s leap: " .. fmt, Clock(T.frame or 0), ...)) end
     local function NanoDef() return UnitDefNames[ROLES.Get("nano")] end
@@ -42,6 +43,7 @@ function M.Install(X)
         for _, id in ipairs((nc.ferry and not nc.ferry.done and nc.ferry.tids) or {}) do out[#out + 1] = id end
         for _, id in ipairs((Crews(nc) and nc.leap.tids) or {}) do out[#out + 1] = id end
         T.WG.NcFerryTids = (#out > 0) and out or nil
+        TBm.Get(T.WG).Sync("nano_cols", out, 50)            -- transport_broker: these are the block's (2026-11-22)
     end
 
     -- ── geometry ──────────────────────────────────────────────────────────────────────────────────────
@@ -298,7 +300,8 @@ function M.Install(X)
         local lp = nc.leap
         local td, nd = TransportDef(), NanoDef()
         if td and defID == td.id then
-            if #lp.tids < (lp.want or 0) then
+            local own = TBm.Get(T.WG).Owner(unitID)
+            if #lp.tids < (lp.want or 0) and (own == nil or own == "nano_cols") then
                 lp.tids[#lp.tids + 1] = unitID
                 lp.ordered = math.max(0, lp.ordered - 1)
                 Spring.GiveOrderToUnit(unitID, AT.CMD_STOP, {}, {})

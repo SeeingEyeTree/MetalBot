@@ -85,8 +85,13 @@ Documented in `bar_framework/WG_CHANNELS.md` (only `WG.CapMode` is undocumented)
   layer; each module reads its part as an opt-in option (default = today's behaviour). Schema in `wg_channels.lua`, doc in WG_CHANNELS.md.
 
 ## Change list (ranked by impact seen in the games; each = config/opt-in on CORE_v4, per the house rules)
+**Status 2026-11-22.** Done: 1 (proxy off), 3b (3-way line), 7 (wind spacing), 8 (nano-col BP: leapfrog crews), 20 (scoped only),
+plus the tracking measure (knowledge/tracking_log.md #1). 12: decided not now. Everything open, and the new leads found while fixing,
+is in the running checklist **`knowledge/plans/known_problems_and_features.md`**.
+
 **Tier 1 -- caused the losses**
-1. **Proxy off** (G4 cons, G5 stream). `PROXY` -> false (`candidates/CORE_v4/macro_controller.lua:49`), drop
+1. **DONE 2026-11-21: proxy off by default in CORE_v4** (`PROXY` / `PROXY_ARMY` / `LRPC` = false; the old settings are kept as `-- was:`
+   comments). **Proxy off** (G4 cons, G5 stream). `PROXY` -> false (`candidates/CORE_v4/macro_controller.lua:49`), drop
    `PROXY_ARMY` and `LRPC` (`unit_controller.lua:37,40`). `CORE_v4_proxy` stays frozen for later.
 2. **One big army, not a stream.** click_army "mass" posture: batch reinforcement at every tier (`plan.batch` in t2_raid/t3_demons),
    a merge rule (when the enemy army near our groups > our biggest group, pull groups to one rally point and launch together),
@@ -106,16 +111,30 @@ Documented in `bar_framework/WG_CHANNELS.md` (only `WG.CapMode` is undocumented)
 **Tier 2 -- lost value / leads**
 6. **Early defence:** count scouts and 1-2 unit raids (`threats.lua` `MIN_VALUE` -> scaled by game time/income, `SCOUT_WEIGHT`
    up early), `HOME_DEFENCE.EARLY_MAX` > 0 so the first Grunts stay and move to intruders (G2: Rovers killed ~30 eco + 6 cons from 3:27 unanswered; G3: Rovers/Fleas in the 11:00 raid).
-7. **Wind spacing in nano cols** (`nano_cols/layout.lua:29`): 1-cell (16) gaps at least, or a checkerboard so each wind has <= 2
+7. **DONE 2026-11-21: `NC_WIND_ROWGAP`** (on in CORE_v4): 6 winds across touching x 3 rows with a 16-elmo gap between rows = 18 winds a
+   block (was 24; blueprints/general/nc_wind_block_rowgap16.lua). eco_sim: no measurable eco cost. The chain resilience is still unmeasured
+   (combat arena test open). **Wind spacing in nano cols** (`nano_cols/layout.lua:29`): 1-cell (16) gaps at least, or a checkerboard so each wind has <= 2
    neighbours within the 90 blast radius; check in the combat arena (`/give` a block, kill one). Re-tune the block's count in eco_sim.
-8. **Nano-col BP:eco** -- user will design the new method; until then expose the ratio as an option (`NC_NANO_PATTERN`, a
+8. **DONE 2026-11-22: the user's design, leapfrog crews (`NC_LEAP`, nano_cols/crews.lua, on in CORE_v4).**
+   - **Crews:** 3 flown nanos + 1 air con per front. Crews are filled by pulling line / spine nanos (rebuilt there) up to 8.
+   - **Transports:** ordered when the block opens.
+   - **Fronts:** one more opens once most crews work.
+   - **Fill:** the columns fill at 300 m/s.
+   - **Also:** one T2 air lab first (`NC_LAB_ONE_FIRST`), and crew nanos GUARD their front's con (in the engine a set-down nano sits idle).
+   - **eco_sim:** at both shares, metal spent is ahead to 10:00 and about even after.
+   - **Real games vs CORE_v4_base:** won 2 of 2 (both cut short by the wall clock). 5-8 min BP:eco 1.20 vs 1.96.
+   Original item: **Nano-col BP:eco** -- user will design the new method; until then expose the ratio as an option (`NC_NANO_PATTERN`, a
    per-row nano cap tied to income x (1 - army share)) so the new method is config.
 9. **Lashers to air:** aa element and base screen MOVE toward bombers / air-to-ground units within ~1500 (not only the 8-bomber rush).
 10. **Commander:** after the opening move it into the nano cols, build a jammer next to it, cloak when enemy is near
     (`CMDR_CLOAK`, `commander_guard` retire path: jammer + 2 AA, `CMDR_RETIRE_FRAME`), keep evasion on at the spine.
 11. **Commander kill:** when `CommanderTarget` fires, all groups in range commit, spread on a ring (flanking bonus), approach from
     the side with least static (HOLE_FIND), and stay out of tower range until the dive; don't need survive-mode 0.15 guard.
-12. **Opener:** on metal spent we are about even to 4:00 (3-7% behind). Low priority; maybe an earlier first army (they had units
+12. **DECIDED 2026-11-21: not now.**
+    - **Sweep** (`ecosim/sweeps/opener1.json`, `STARTER_BP` option): the current 2 mex + 2 wind + lab spends the most by 6:00. 1 mex + 1 wind
+      + lab is ~2% behind (noise); lab first loses 13%.
+    - **User:** a 1-wind-then-lab opener might be better, but it needs a whole build-order change. Not worth it right now.
+    Original item: **Opener:** on metal spent we are about even to 4:00 (3-7% behind). Low priority; maybe an earlier first army (they had units
     at 1:05-2:39, we have share 0 until 4:00) -- ties into item 6.
 
 **Tier 3 -- smaller wins**
@@ -129,7 +148,7 @@ Documented in `bar_framework/WG_CHANNELS.md` (only `WG.CapMode` is undocumented)
 17. **replay_analysis.py: report metal used** (spent) next to produced, and judge eco on spent from now on.
 18. **Simple enemy model:** income estimate from seen mexes + production rate (av_rates), comp shares, tech, last-seen army
     position/heading -> `mb.enemy`.
-20. **Spread orders over frames (QoL, user saw more lag than normal).** 20 modules tick on `frame % 30 == 0` and the %60/%300/%900/%1800
+20. **Scoped, not done.** **Spread orders over frames (QoL, user saw more lag than normal).** 20 modules tick on `frame % 30 == 0` and the %60/%300/%900/%1800
     ones land on the same frames, so most planning + orders hit one frame a second. 46 files call `GiveOrderToUnit` directly; only
     army_broker skips repeats (`ORDER_MIN_INTERVAL` 90). Fix: give each module a phase offset (`frame % 30 == phase`), spread a module's
     units over its period (uid % period), skip an order identical to the unit's current command (same cmd + target within ~32),

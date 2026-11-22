@@ -29,7 +29,8 @@ UNIT.Install(widget, WG, {
     -- want are reclaimed by the nanos); the AIR squad (every Shuriken and Wasp) answers what the wall cannot reach; ARMY units are borrowed only for the rest
     -- and handed back after; a threat checklist (ground raids, heavy ground, air-to-ground, nukes, long range) and a construction stub.  Raid_response answers
     -- air raids only.  mb.defence's def_* signals drive machines/v4_defence.lua's defended eco bursts.
-    AREA_DEFENCE = { THREATS = { FORT_R = 1200 } },   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
+    -- 2026-11-22 (KPF 6): scouts within 900 of the eco count full cost (raiding, not scouting), and the "worth answering" floor is 3 s of income (25..120)
+    AREA_DEFENCE = { THREATS = { FORT_R = 1200, SCOUT_RAID_R = 900, MIN_VALUE_INC_S = 3, MIN_VALUE_FLOOR = 25 } },   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
       -- (ARMY = { GROUP_NEAR_R = 2000 }, raid-group units near our eco borrowed too, was tried 2026-11-19: ledger 1.04, the borrowed army traded 0.81 -- off)   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
     -- PROXY_ARMY (user 2026-11-08, the proxy base): when the macro side picks a proxy spot, 2 raid groups stop raiding and take it (clear scouts, hold a
     -- line in front of it); the nanos are flown in once they hold it.  area_defence then defends the spot as an area of its own (its own walls, a third of the air).
@@ -83,16 +84,21 @@ UNIT.Install(widget, WG, {
     -- defend are a waste"): groups go out, their support is flown to them (AIR_LIFT, bar_framework/air_lift.lua: Quakers / flak trucks far from their group
     -- go by air transport to 800 behind it).  SUPPORT_FIRST: a new AA unit goes to the elements once the base screen has 2, short elements take the old
     -- GROUND_AA escorts, element AA gets no range_kite (MOVE only, air targets first).  SUPPORT_OFF_GRACE_S: an element switched off keeps its units 2 min.
-    SUPPORT = { raid = { aa = { when_air = true, n_t1 = 12, n_t2 = 6, n_arty = 2, n_arty_air = 6, MOVE = true },
+    SUPPORT = { raid = { aa = { when_air = true, n_t1 = 12, n_t2 = 6, n_arty = 2, n_arty_air = 6, MOVE = true, CHASE_R = 900 },   -- CHASE_R 2026-11-22 (KPF 9)
                          -- user 2026-11-02 ("the quakers did exactly what I wanted ... they just might not be the right unit"): "stopping power" -- 2 Tzars per
                          -- group (support/stop.lua: support/arty.lua's behaviour, SET_TARGET on the densest clump in range; heavy transports lift them).
                          -- The Quaker element is kept: arty = { n = 5, groups = 3, from_income = 300 } in place of stop brings it back.
                          stop = { n = 2, groups = 3, from_income = 300 } } },
                 -- (home = { t1stop, stop }, user 2026-11-02: the Pounder / Tzar home groups, is now AREA_DEFENCE's wall)
     SUPPORT_FIRST = true, AIR_LIFT = true, SUPPORT_OFF_GRACE_S = 120,
+    -- AA_CHASE (2026-11-22, KPF 9; human games: Lashers sat on their posts while bombers hit the eco): the base AA screen MOVEs up to 900 toward enemy
+    -- bombers / gunships seen within 1500 of its post; the groups' aa elements lean their post up to 700 toward them (SUPPORT aa CHASE_R)
+    AA_CHASE = { R = 1500, LEASH = 900, AGE = 90 },
     -- SAFE_ROUTE (user 2026-11-09, bar_framework/safe_route.lua): long trips go round remembered enemy positions, radar dots and where we lost units --
     -- click_army's groups and every far MOVE / FIGHT the broker sends.  { } = its defaults.
     SAFE_ROUTE = {},
     RETREAT_DEEP = { FRAC = 0.6 },
+    -- GOALS (user 2026-11-22, bar_framework/goal_system.lua): the goal system STUB -- logs [GOAL] rows (enemy ROIs + the tool it would send), no orders
+    GOALS = true,
     -- (RETREAT_AWAY = { R = 900, D = 700 }, a retreating unit steps away from the nearest armed enemy, tried 2026-11-19: retreat losses did not fall -- off)   -- 2026-11-19: the same for the hurt-unit pull-back (units in no attack group)
 })

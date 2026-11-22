@@ -89,6 +89,24 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 
 **2026-11-21: review of 5 games vs people (3 won, 2 lost) -> ranked change list, nothing implemented yet.** `knowledge/sessions/human_games_2026-11-21.md`. Tier 1: proxy off, one big army instead of a stream, a 15% eco floor in the share machine, the line growing in 3 directions, raids that trade badly switching plan, and a reactive goal layer. The goal layer needs the systems to share more state first: the eco side, unit ownership and per-group state are private today, and the state machine can only set stance and share. **Judge eco vs people on metal SPENT (`metalUsed`), not produced.** `knowledge/game_mechanics.md` updated (commander cloak costs, radar 2100, wind chain explosions, spy / rolling-bomb stats).
 
+**2026-11-22: tools + a goal-system stub (the goal system will largely replace the stances; uncommitted).**
+- **Tools.** A tool (`tools/<name>.lua`, format in `tools/README.md`) is units + behaviours + notes:
+  - targets: commander / labs / eco / reclaim / army / home;
+  - a budget min / max;
+  - unit shares of the tool's spend;
+  - pros / cons;
+  - good_vs / bad_vs links (`tool:` / `unit:` / `tag:`, each with a note).
+- **Tags** (`tools/tags.lua`) are enemy situations (no_aa, fighters, ...), each with a test `when(F, me)` that scales with our income
+  and an arena set-up. Cortex only for now. 6 seed tools, made from the stances, are first guesses.
+- **Editing:** `tool_editor.html` (the stance editor's unit picker); `python tool_index.py` refreshes its data and checks the tools.
+- **Arena:** `python combat_arena.py run --set tools` (every tool vs every tool) and `--set counters` (each tool vs its own good / bad
+  vs links). Level 3 runs each tool's behaviours. Results go to `knowledge/combat/tool_results.jsonl`, and
+  `python tool_index.py --report` prints the matrix, the claim verdicts and which behaviours acted.
+- **Goal stub:** `bar_framework/goal_system.lua` (unit_runtime `GOALS`, on in CORE_v4) LOGS ONLY. It ranks enemy ROIs (commander,
+  labs, eco, reclaim fields >= 10 s of income) by value over defence, scores the tools against them, and writes `[GOAL]` rows and
+  `WG.MetalBot.goal`.
+- **Notes + next steps:** `knowledge/bots/goal_system_2026-11-22.md`.
+
 **2026-10-30 (superseded 10-31 for the army: machine, stances, support): `candidates/CORE_v4` is the main CORE** (`deploy.ps1` and `eco_sim.py` default to it): CORE_ROWS_ECO + support elements + the nano-column block (`NANO_COLS`, instead of the mex grids; second spine off), run by the raid-only machine `machines/v4_raid.lua` (T1_raid -> T1_5_raid -> t2_raid -> t3_late; raid_response still answers raids at home; T1_5_raid / t2_raid / t3_late give every group spam + scout support elements). `candidates/CORE_v4_ECO` = CORE_v4 at 0% army (pure-eco tests). **Default spawns are now `2816,1904;9472,10384`** (~400 elmos further in, so the block's 3 columns fit; `ecosim/physics.lua` START matches). **A game vs INACTIVE_BOT defaults to** `--server single`, 20 min, a replay and `METALBOT_DEATHMODE=neverend` (the army killed the idle commander at 11:50 otherwise; the match now quits cleanly after the score). `candidates/CORE_ROWS_ECO` is the OLD eco-rows baseline restored from commit d4f046a (grids, second spine, no support), with its machine `machines/rows_eco_legacy.lua`; it and RAID_BOT use stances from `stances/legacy/` (the user dropped them from the main list). The harness now copies `machines/` and `stances/` (recursively) into each match. Notes: `knowledge/bots/nano_cols_2026-10-30.md`.
 
 **2026-10-28: `candidates/CORE_ROWS_ECO` is the main CORE** (user, after a game where it beat him: it out-spent him 1.2x at 10:00 and 2.1x at 20:00); `deploy.ps1` and `eco_sim.py` default to it. New strategies are variants of it (config only, as for CORE). `candidates/CORE` stays as the older baseline (`order_check.py` still runs it). What it adds over CORE: rows that scale with cons (`SCALE_ROWS`), the air lab gated on income (`AIR_LAB_INCOME` 110 m/s from 5:00) or a float, a second spine behind the line started by line cons that finish a lane (`SECOND_SPINE`, `line_transition/spine2.lua`, `spine_set.lua`), `BLOCK_LAB_NANOS` 4 (a lab in a block per 4 nanos), `GUARD_NANOS` false (spine nanos never guard a lab, only park), and the `rows_default` machine (its `t1_push` node uses `raid_start`). `METALBOT_STARTPOS=close` = close positions. 2026-10-26: `candidates/CORE` was the baseline (README.md explains it and how to swap strategies). The v16 notes below are history.
@@ -143,7 +161,7 @@ who uses it). LINE_CLICK_v16's economy is a line of mex/wind slots (`line_crew.l
 `scout_lanes.lua`. Doctrine: win by killing enemy build power/eco/commander, not by trade efficiency. Judge it on enemy
 BP/eco destroyed (`[CK]`, `[SF]` log rows), then A/B on army value. Deploy with `.\deploy.ps1` (default bot is
 `candidates\LINE_CLICK_v16`; `-Bot <folder>` for another). Tests (lupa Lua 5.1, see `tests/LUA_TESTING.md`): `test_click_army`,
-`test_slow_front`, `test_scout_lanes`, `test_line_crew`, `test_click_forward`, `test_line_bomb`.
+`test_slow_front`, `test_scout_lanes`, `test_line_crew`, `test_click_forward`.
 
 **`candidates/LINE_HUMAN/` + `human_control_logger.lua`** record how a person controls units (the line economy, empty unit
 controller, the person queues and commands the army). Deploy with `.\deploy.ps1 -Bot candidates\LINE_HUMAN`;
@@ -204,7 +222,7 @@ are in `knowledge/sessions/claude_md_history_2026-10-14.md`, word for word; the 
   that mode, so identical code gives identical streams).  `tests/check_lua_unbound.py <dir>` finds a name a split-out module uses without binding.
   `line_transition.lua` was split into `bar_framework/line_transition/*.lua` this way (316k orders identical).
 - **Checking a refactor (older method):** run the same stub scenario through the old and the new controller with `Spring.GiveOrderToUnit` wrapped to print every
-  order, and diff the order streams (`tests/test_raid_bot.lua` is a good scenario; seed `math.randomseed`; sort the lines if the scenario's `pairs`
+  order, and diff the order streams (`tests/test_raid_bot.lua` was the scenario, removed 2026-11-22; seed `math.randomseed`; sort the lines if the scenario's `pairs`
   order is not stable). The lab broker, config and raid-response changes were verified this way (0 differences in 34k+ orders).
 
 ### Key Lua API calls used by bots
@@ -290,7 +308,7 @@ into a T1 air lab; cons spread over all T1 air labs). Known bug left: `endgame.S
 nodes = stances / share values, edges = boolean conditions over named signals, `bar_framework/signals.lua`), run by `bar_framework/fsm.lua`, loaded by `MACHINE = "core_default"`
 in `candidates/CORE/macro_controller.lua` (`false` = the old CFG switch options, also the fallback). The two machines read each other through the `stance*` / `share*` signals.
 Edit them graphically in `machine_editor.html` (run `python fsm_index.py` first; it also shows the always-on built-in rules from `machines/builtin_rules.lua`). Every transition logs
-`[FSM] ...`. Format and workflow: `machines/README.md`. Test: `tests/test_fsm.lua`. A new "when" rule = an edge or a signal, not a new hook.
+`[FSM] ...`. Format and workflow: `machines/README.md`. A new "when" rule = an edge or a signal, not a new hook.
 
 ## After a fix: capture it in tracking (user, 2026-11-21)
 

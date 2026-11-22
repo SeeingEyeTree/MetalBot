@@ -23,7 +23,7 @@
 --   local CG = VFS.Include("LuaUI/Widgets/bar_framework/commander_guard.lua")
 --   CG.Init{ UQ = UQ, teamID = t, allyID = a }
 --   local state = CG.Update(frame, comID, resources, {
---       retire = bool, homeX =, homeZ =, foeX =, foeZ =, threats = {{x, z}, ...} })
+--       retire = bool, homeX =, homeZ =, foeX =, foeZ =, threats = {{x, z}, ...}, safeX =, safeZ = (optional: the spot to retire to) })
 --   -- state: "free" (the macro may use it), "retired" or "evading" (hands off)
 
 local M = {}
@@ -50,6 +50,12 @@ M.CLOAK_ON_FRAC  = 0.40   -- energy storage share needed to cloak...
 M.CLOAK_OFF_FRAC = 0.15   -- ...and below which it decloaks
 M.BUILD_RETRY    = 1800   -- re-issue the safe-spot builds if nothing appeared
 M.MAP_MARGIN     = 400
+-- CLOAK_NEAR_R (2026-11-22, KPF 10; macro CMDR_HIDE): a retired commander cloaks only while any enemy unit (scouts and radar dots too) is within this
+-- of it, and decloaks CLOAK_QUIET frames after the last one -- standing cloak is 100 E/s, not worth paying all game.  nil = the old rule
+-- (cloak whenever the energy bank is CLOAK_ON_FRAC full).
+M.CLOAK_NEAR_R   = nil
+M.CLOAK_QUIET    = 300
+M.CLOAK_NEAR_FRAC = 0.2   -- (CLOAK_NEAR_R) energy storage share needed to cloak
 
 local CMD_MOVE  = 10
 local CMD_CLOAK = (CMD and CMD.CLOAK) or 37382
@@ -66,6 +72,7 @@ local lastOrder  = -1e9
 local safeX, safeZ = nil, nil
 local buildsIssued = nil    -- frame the safe-spot builds were ordered
 local cloaked    = nil
+local lastNear   = -1e9
 
 function M.Init(opts)
     UQ = opts.UQ
@@ -239,7 +246,18 @@ local function UpdateCloak(comID, res, moving)
     local cost = d.cloakCost or 0
     if moving then cost = math.max(cost, d.cloakCostMoving or 0) end
     local want = cloaked
-    if frac >= M.CLOAK_ON_FRAC and spare >= cost then want = true
+    if M.CLOAK_NEAR_R and not moving then
+        local frame = Spring.GetGameFrame()
+        local cx, _, cz = Spring.GetUnitPosition(comID)
+        if cx then
+            for _, uid in ipairs(Spring.GetUnitsInCylinder(cx, cz, M.CLOAK_NEAR_R) or {}) do
+                if Spring.GetUnitAllyTeam(uid) ~= myAllyID then lastNear = frame; break end
+            end
+        end
+        local near = frame - lastNear <= M.CLOAK_QUIET
+        if near and frac >= M.CLOAK_NEAR_FRAC then want = true
+        elseif not near or frac < M.CLOAK_OFF_FRAC then want = false end
+    elseif frac >= M.CLOAK_ON_FRAC and spare >= cost then want = true
     elseif frac < M.CLOAK_OFF_FRAC then want = false end
     if want ~= nil and want ~= cloaked then
         Spring.GiveOrderToUnit(comID, CMD_CLOAK, { want and 1 or 0 }, 0)
@@ -291,6 +309,11 @@ function M.Update(frame, comID, res, opts)
     if not retired and opts.cloakAlways then UpdateCloak(comID, res, true) end
     if not retired then return "free" end
 
+    if opts.safeX and (opts.safeX ~= safeX or opts.safeZ ~= safeZ) then     -- the macro picks the spot (CMDR_HIDE: beside the nano columns)
+        safeX, safeZ = opts.safeX, opts.safeZ
+        buildsIssued = nil
+        Spring.Echo(string.format("[CG] %s commander hides at %d,%d", Clock(frame), safeX, safeZ))
+    end
     if not safeX and opts.homeX then
         safeX, safeZ = M.PickSafeSpot(opts.homeX, opts.homeZ, opts.foeX, opts.foeZ)
     end

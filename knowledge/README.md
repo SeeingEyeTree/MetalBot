@@ -19,12 +19,14 @@ Game facts and how the bots are built. Dated session logs live in `sessions/`, n
 `replay_history.jsonl` (written by `replay_analysis.py`), `strategy_log.jsonl`, `raid_runs/`, `threat_logs/`.
 
 ## `bots/` -- how a bot is put together
-Design notes for the bots and framework pieces: `v16_2026-10-09.md` (the main bot), `dragon_eco_2026-10-14.md`,
+Design notes for the bots and framework pieces: `goal_system_2026-11-22.md` (tools + the goal-system stub, the arena's tool tests), `v16_2026-10-09.md` (the main bot), `dragon_eco_2026-10-14.md`,
 `scout_rings_2026-10-12.md`, `session_2026-10-12_stance_framework.md` (stances, behaviours, slot spine),
 `session_2026-10-13_raid_bot.md` (RAID_BOT), `core_human_2026-10-25.md` (CORE_HUMAN: a person on the army, the logger fix, a read of a game, the Dragon / sink math, the rez lab).
 
 ## `plans/` -- open work
-`tasks_2026-10-16.md`, `plan_mediator_obs_stances_scenarios_2026-10-16.md`, `frontier_crew_todo.md`.
+**`known_problems_and_features.md` -- the running checklist (2026-11-22 on): known problems, features to implement, things to verify, tooling issues.**
+`support_and_windows_2026-11-02.md`, `tasks_2026-10-16.md`, `plan_mediator_obs_stances_scenarios_2026-10-16.md`, `frontier_crew_todo.md`.
+Fixes are logged in `../tracking_log.md` (problem -> root cause -> the measure that now catches it).
 
 ## `sessions/` -- dated logs (history, not reference)
 Overnight runs, eco sessions, regression and variance notes, the CLAUDE.md history, the paintkid replay review.

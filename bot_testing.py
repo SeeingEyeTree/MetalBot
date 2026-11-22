@@ -65,6 +65,16 @@ TIE_MARGIN       = 1.1                         # a score must beat the other by 
 # --duration long enough for END_FRAME to be reached. Measured ~100-130 frames/s early on;
 # it slows as unit counts grow, hence the conservative 80.
 FRAMES_PER_REAL_SEC = 80
+# 2026-11-22: the sim slows a lot after ~10 game-min (big armies; ~1x by 30 min), so a flat 80 frames/s cut 20-min games short at 17:55 / 19:58.
+# The default backstop counts the first LATE_FRAME frames at 80/s and the rest at FRAMES_PER_REAL_SEC_LATE (20 min -> ~1125 s, 60 min -> ~3525 s).
+LATE_FRAME = 10 * 60 * 30
+FRAMES_PER_REAL_SEC_LATE = 30
+
+
+def default_duration(end_frame: int) -> int:
+    early = min(end_frame, LATE_FRAME)
+    late = max(0, end_frame - LATE_FRAME)
+    return int(max(DEFAULT_DURATION, early // FRAMES_PER_REAL_SEC + late // FRAMES_PER_REAL_SEC_LATE + 300))
 EXIT_GRACE       = 60                          # seconds to finish after the deadline
 SPECTATOR_HOST_NAME = "MatchHost"              # the bot-less host in --server spectator
 # How the match is networked, and how fast it runs. Every order a bot gives makes a round
@@ -706,7 +716,7 @@ def copy_shared_deps(widgets_dir: Path, skip: set) -> None:
     # stances/ unit-comp files (read by bar_framework/stance_loader.lua)
     # stances/legacy/ (the old CORE_ROWS_ECO's stances) and machines/ ride along too: without them a game loaded whatever machine
     # deploy.ps1 last put in BAR's own widget folder (fsm.lua reads LuaUI/Widgets/machines/<name>.lua), not the repo's (2026-10-30)
-    for sub in ("stances", "machines"):
+    for sub in ("stances", "machines", "tools"):          # tools/: the goal system's tools (bar_framework/tool_loader.lua)
         src = REPO_DIR / sub
         if src.is_dir():
             for lua_file in src.rglob("*.lua"):
@@ -1144,7 +1154,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:
@@ -1874,7 +1884,7 @@ def main() -> None:
     p.add_argument("--duration", type=int, default=None, metavar="SECS",
                    help="Real-seconds backstop; the match is cut short (and marked so) if "
                         "the game-time limit is not reached by then. Default: long enough "
-                        "for --end-minutes (~end-frame/80 + 300s), min %ds" % DEFAULT_DURATION)
+                        "for --end-minutes (first 10 min at 80 frames/s, the rest at 30, + 300s), min %ds" % DEFAULT_DURATION)
     p.add_argument("--save-replay", action="store_true", default=None)
     p.add_argument("--map", default=MAP_NAME, dest="map_name")
     p.add_argument("--end-minutes", type=float, default=None, dest="end_minutes",
@@ -1934,7 +1944,7 @@ def main() -> None:
             sys.exit(f"{label}: folder not found: {d}")
 
     end_frame = int(args.end_minutes * 60 * FPS)
-    duration = args.duration or max(DEFAULT_DURATION, end_frame // FRAMES_PER_REAL_SEC + 300)
+    duration = args.duration or default_duration(end_frame)
     result = run_match(
         bot0_dir    = bot1_dir,
         bot1_dir    = bot2_dir,

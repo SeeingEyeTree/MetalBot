@@ -12,12 +12,17 @@
 --   * far from its post and not at home: flown there (air_lift.lua), like the Quakers;
 --   * n_arty / n_arty_air: while the arty element is on (WG.MetalBot.artyOn) and a T2 vehicle plant stands, every raid group gets n_arty flak trucks,
 --     n_arty_air while raidAir is active -- whatever when_air says.  The picks are then flak trucks only (a Lasher in the pool goes back to the escort).
--- cfg: n, BEHIND, SPREAD, PICKS (role names, best first), MOVE, IN_ARTY, TARGET_FRAC, LIFT_DIST, HOME_R, n_arty, n_arty_air, when_air, n_t1, n_t2.
+-- cfg: n, BEHIND, SPREAD, PICKS (role names, best first), MOVE, IN_ARTY, TARGET_FRAC, LIFT_DIST, HOME_R, n_arty, n_arty_air, when_air, n_t1, n_t2,
+-- CHASE_R / CHASE_MAX / CHASE_AGE (the post leans toward enemy air-to-ground units).
 local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
 
 local M = { name = "aa", ADOPT_OWNS = true, REJECT_POOL = true }
 M.CFG = { N = 6, BEHIND = 300, SPREAD = 60, MOVE = false, PICKS = { "aa_flak_truck", "aa_t1_veh" }, IN_ARTY = 100, TARGET_FRAC = 1.1, LIFT_DIST = 2500,
-          HOME_R = 1500, LIFT_PRIO = 8, LEAD_S = 3 }
+          HOME_R = 1500, LIFT_PRIO = 8, LEAD_S = 3,
+          -- CHASE_R (2026-11-22, KPF 9; MOVE mode only): enemy air that can hit the ground (bombers, gunships; seen in the last CHASE_AGE frames)
+          -- within CHASE_R of the element's post pulls the post toward it, at most CHASE_MAX, so the AA gets in range instead of waiting for it.
+          -- false = off (the old rule: the AA only shoots what comes into range of its post).
+          CHASE_R = false, CHASE_MAX = 700, CHASE_AGE = 90 }
 
 local CMD_SET_TARGET, CMD_CANCEL_TARGET = 34923, 34924
 local ENEMY_UNITS = (type(Spring.ENEMY_UNITS) == "number") and Spring.ENEMY_UNITS or -4     -- the area-query selector (eco_sim stubs it)
@@ -135,6 +140,17 @@ function M.Update(rec, units, cfg, frame, ctx)
         else
             local hx, hz = ctx.MM.Base()
             home = (rec.cx - hx) ^ 2 + (rec.cz - hz) ^ 2 <= hr * hr
+        end
+    end
+    local chaseR = cfg.CHASE_R
+    if chaseR == nil then chaseR = M.CFG.CHASE_R end
+    if chaseR and ctx.EI and ctx.EI.AirGroundNearest then
+        local ax, az = ctx.EI.AirGroundNearest(frame, bx, bz, chaseR, cfg.CHASE_AGE or M.CFG.CHASE_AGE)
+        if ax then
+            local dx, dz = ax - bx, az - bz
+            local d = math.sqrt(dx * dx + dz * dz)
+            local step = math.min(d, cfg.CHASE_MAX or M.CFG.CHASE_MAX)
+            if d > 1 then bx, bz = bx + dx / d * step, bz + dz / d * step end
         end
     end
     local liftD = cfg.LIFT_DIST or M.CFG.LIFT_DIST

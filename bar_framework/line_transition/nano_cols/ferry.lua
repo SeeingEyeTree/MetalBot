@@ -13,6 +13,7 @@ function M.Install(X)
     local CB, Clock = X.CB, X.Clock
     local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
     local AT = VFS.Include("LuaUI/Widgets/bar_framework/air_transport.lua")
+    local TBm = VFS.Include("LuaUI/Widgets/bar_framework/transport_broker.lua")
 
     local function Echo(T, fmt, ...) Spring.Echo(string.format("[NC] %s ferry: " .. fmt, Clock(T.frame or 0), ...)) end
     local function TransportDef() return UnitDefNames[ROLES.Get("transport_air")] end
@@ -95,6 +96,8 @@ function M.Install(X)
         local fe = nc.ferry
         local td = TransportDef()
         if not fe or not td or defID ~= td.id or #fe.tids >= (T.CFG.NC_FERRY_TRANSPORTS or 1) then return end
+        local own = TBm.Get(T.WG).Owner(unitID)
+        if own ~= nil and own ~= "nano_cols" then return end      -- transport_broker: someone else's
         fe.tids[#fe.tids + 1] = unitID
         if X.NcPublishTids then X.NcPublishTids(T, nc) elseif T.WG then T.WG.NcFerryTids = fe.tids end       -- air_lift.lua leaves these to the ferry (and the crews')
         fe.ordered = math.max(0, fe.ordered - 1)

@@ -184,9 +184,32 @@ function M.Install(X)
             for _, w in ipairs(work) do best = math.min(best, math.abs(a - w)) end
             return best
         end
+        -- NC_LAB_FEED (2026-11-22, KPF 27): nanos in reach of a block lab that is building are never parked -- they build army, which is what the
+        -- share parks the others for (the farthest-from-the-fronts rule parked exactly the lab blocks' nanos: lab utilization 0.1-0.25)
+        -- ... and they GUARD the nearest such lab (PRIO.SPINE: eco hand-offs and the block's focus still come first; the guard builds only
+        -- while the lab builds)
+        local feed = {}
+        local LF = K.NC_LAB_FEED
+        if LF and X.NcBusyLabs then
+            local labs = X.NcBusyLabs(T, nc)
+            local R2 = (LF.R or 400) ^ 2
+            for _, id in ipairs(list) do
+                local nn = nc.nanos[id]
+                local best, bd
+                for _, lab in ipairs(labs) do
+                    local d = nn.x and (nn.x - lab.x) ^ 2 + (nn.z - lab.z) ^ 2
+                    if d and d <= R2 and (not bd or d < bd) then best, bd = lab, d end
+                end
+                if best then
+                    feed[id] = true
+                    if nc.parked[id] then NANO.Release(id); nc.parked[id] = nil end
+                    NANO.Guard(NANO.PRIO.SPINE, id, best.id)
+                end
+            end
+        end
         local cands = {}
         for _, id in ipairs(list) do
-            if not nc.focus[id] then cands[#cands + 1] = { id = id, d = Dist(id) } end
+            if not nc.focus[id] and not feed[id] then cands[#cands + 1] = { id = id, d = Dist(id) } end
         end
         table.sort(cands, function(a, b) if a.d ~= b.d then return a.d > b.d end return a.id < b.id end)
         local want = {}

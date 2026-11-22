@@ -56,6 +56,7 @@ local convoyGoF = {}       -- [site key] = the frame the site went `go` (a convo
 local function Clock(f) return E.Clock and E.Clock(f) or string.format("%d:%02d", math.floor(f / 1800), math.floor(f / 30) % 60) end
 local function Echo(frame, fmt, ...) Spring.Echo(string.format("[SINK] %s lift: " .. fmt, Clock(frame), ...)) end
 local function Alive(uid) return uid ~= nil and Spring.GetUnitDefID(uid) ~= nil end
+local TBm = VFS.Include("LuaUI/Widgets/bar_framework/transport_broker.lua")     -- one owner per transport (2026-11-22)
 local function TransportDef() return UnitDefNames[ROLES.Get("transport_air")] end
 local function NanoDef() return UnitDefNames[ROLES.Get("nano")] end
 local function NANO() local T = E.trans and E.trans(); return T and T.BP and T.BP.NANO end
@@ -373,6 +374,8 @@ function M.OnFinished(uid, defID)
     if #tids >= wantT and ordered <= 0 then return end
     local W = E.WG
     for _, f in ipairs((W and W.NcFerryTids) or {}) do if f == uid then return end end
+    local TB = TBm.Get(W)
+    if not TB.Claim("sink_lift", uid, 40) then return end            -- transport_broker: already someone else's
     tids[#tids + 1] = uid
     ordered = math.max(0, ordered - 1)
     Spring.GiveOrderToUnit(uid, AT.CMD_STOP, {}, {})
@@ -382,6 +385,7 @@ end
 -- inserted ahead of the T1 air lab's queue held back the block's air cons and income at 20:00), else straight from the T1 air lab.
 local function Transports(frame, nWork)
     for k = #tids, 1, -1 do if not Alive(tids[k]) then table.remove(tids, k) end end
+    TBm.Get(E.WG).Sync("sink_lift", tids, 40)
     local convoyShort = false                  -- (a convoy waits for a transport per nano: its transports come at the high tier)
     for _, sh in ipairs(lastShort or {}) do if sh.site.convoy and not convoys[sh.site.key] then convoyShort = true end end
     for _, it in pairs(items) do if it.convoy and it.state == "wait" and not convoys[it.convoy] then convoyShort = true end end

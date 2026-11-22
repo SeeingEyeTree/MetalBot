@@ -20,7 +20,7 @@
 
 local M = {}
 
-M.TUNABLES = { "AA_STANDING", "AA_STANDING_FRAME", "SCOUTS_FIRST", "ARMY_QUEUE_MIN", "AA_FLOOR_BASE", "AIR_SCOUTS_EARLY", "SPINE_CON_FIRST", "BUDGET_FREE_BANK", "BUDGET_FREE_FRAC", "AA_FLOOR_MAX", "AA_FLOOR_PER_BOMBER", "AIR_RUSH", "AIR_RUSH_DEPTH", "AIR_RUSH_MULT", "SINK", "SINK_DEPTH", "DECOY_UNIT", "DECOY_SPEND", "DECOY_METAL_RATE", "DECOY_MIN", "DECOY_PER_LAB", "DECOY_ORDER_TTL", "DECOY_FROM_SPINE", "DECOY_LAB_DEPTH", "AA_VALUE_RATIO", "AIRLAB_FIGHTERS", "AIR_ALARM_MIN", "AIR_ALARM_PER_BOMBER", "AIR_PRESSURE_FIGHTERS", "SPINE_AIR_LAB", "SPINE_AIR_FROM", "SPINE_AIR_DEMAND_S", "COVER_AIR_RAID", "AIR_ALARM_TTL", "BOMBER_TARGET", "BUDGET_CAP_SECONDS", "BUDGET_FREE_FILL", "DEFENDER_ENEMY_RATIO", "DEFENDER_MAX", "DEFENDER_TARGET", "DRAGON_FLOAT_OFF", "DRAGON_FLOAT_ON", "FIGHTER_MAX", "FIGHTER_TARGET", "GUARD_BASE", "GUARD_INCOME_SECS", "GUARD_MAX", "GUARD_PER_ENEMY", "GUARD_START_FRAME", "LAB_ORDER_GRACE", "ORDER_TTL", "RADAR_LATE_FRAME", "RADAR_TARGET", "RADAR_TARGET_LATE", "REZ_BASE", "REZ_MAX", "REZ_PER_ARMY", "REZ_START_FRAME", "REZ_DEMAND", "REZ_INCOME_PER_BOT", "REZ_OVERFLOW", "REZ_LAB_DEPTH", "SPAM_LAB_DEPTH", "SCOUT_LAB_DEPTH", "SUPPORT_FROM_BUDGET", "SUPPORT_ORDERS", "PENDING_FIRST", "SCOUT_AHEAD", "SCOUT_TARGET", "SHURI_EARLY", "SHURI_EARLY_FRAME", "SHURI_LIFT_ALWAYS", "SHURI_MAX", "SHURI_RAMP_START", "SHURI_STEP", "SHURI_STEP_FRAMES", "SLOW_SHARE", "SPINE_ORDER_GRACE", "SUPPORT_PER_SCREEN", "T2AIRLAB_FIGHTERS", "T2_SCREEN_NAME", "T2_SLOW_SHARE", "T2_SUPPORT_NAME", "WING_BOMBER_MAX", "WING_BOMBER_SECS", "WING_ENERGY_FRAC", "WING_FIGHTER_MAX", "WING_FIGHTER_SECS", "WING_ON", "WING_START_FRAME" }
+M.TUNABLES = { "AA_STANDING", "AA_STANDING_FRAME", "SCOUTS_FIRST", "ARMY_QUEUE_MIN", "AA_FLOOR_BASE", "AIR_SCOUTS_EARLY", "SPINE_CON_FIRST", "BUDGET_FREE_BANK", "BUDGET_FREE_FRAC", "AA_FLOOR_MAX", "AA_FLOOR_PER_BOMBER", "AIR_RUSH", "AIR_RUSH_DEPTH", "AIR_RUSH_MULT", "SINK", "SINK_DEPTH", "DECOY_UNIT", "DECOY_SPEND", "DECOY_METAL_RATE", "DECOY_MIN", "DECOY_PER_LAB", "DECOY_ORDER_TTL", "DECOY_FROM_SPINE", "DECOY_LAB_DEPTH", "AA_VALUE_RATIO", "AIRLAB_FIGHTERS", "AIR_ALARM_MIN", "AIR_ALARM_PER_BOMBER", "AIR_PRESSURE_FIGHTERS", "SPINE_AIR_LAB", "SPINE_AIR_FROM", "SPINE_AIR_DEMAND_S", "COVER_AIR_RAID", "AIR_ALARM_TTL", "BOMBER_TARGET", "BUDGET_CAP_SECONDS", "BUDGET_FREE_FILL", "DEFENDER_ENEMY_RATIO", "DEFENDER_MAX", "DEFENDER_TARGET", "DRAGON_FLOAT_OFF", "DRAGON_FLOAT_ON", "FIGHTER_MAX", "FIGHTER_TARGET", "GUARD_BASE", "GUARD_INCOME_SECS", "GUARD_MAX", "GUARD_PER_ENEMY", "GUARD_START_FRAME", "LAB_ORDER_GRACE", "ORDER_TTL", "RADAR_LATE_FRAME", "RADAR_TARGET", "RADAR_TARGET_LATE", "REZ_BASE", "REZ_MAX", "REZ_PER_ARMY", "REZ_START_FRAME", "REZ_DEMAND", "REZ_INCOME_PER_BOT", "REZ_OVERFLOW", "REZ_FLOOR_PAYS", "TICK_PHASE", "REZ_LAB_DEPTH", "SPAM_LAB_DEPTH", "SCOUT_LAB_DEPTH", "SUPPORT_FROM_BUDGET", "SUPPORT_ORDERS", "PENDING_FIRST", "SCOUT_AHEAD", "SCOUT_TARGET", "SHURI_EARLY", "SHURI_EARLY_FRAME", "SHURI_LIFT_ALWAYS", "SHURI_MAX", "SHURI_RAMP_START", "SHURI_STEP", "SHURI_STEP_FRAMES", "SLOW_SHARE", "SPINE_ORDER_GRACE", "SUPPORT_PER_SCREEN", "T2AIRLAB_FIGHTERS", "T2_SCREEN_NAME", "T2_SLOW_SHARE", "T2_SUPPORT_NAME", "WING_BOMBER_MAX", "WING_BOMBER_SECS", "WING_ENERGY_FRAC", "WING_FIGHTER_MAX", "WING_FIGHTER_SECS", "WING_ON", "WING_START_FRAME" }
 
 M.TABLE_OPTIONS = { "LAB_ORDERS", "AA_PICKS", "AA_FLOOR_PICKS", "ARMY_PICKS", "BLACKLIST", "NOT_SCOUTS", "GUARD_NAMES", "RAID", "RR", "AIR_AA_GATE" }
 -- AIR_AA_GATE (nil = off; user 2026-10-29, the BM_akumar6 game: 24% of all metal went into Shurikens and Wasps that flew into 25-84 flak and
@@ -105,6 +105,9 @@ local SQUAD = { ordered = 0, made = 0, moved = 0, lastOrder = 0,   -- raiders or
                 -- REZ_INCOME_PER_BOT m/s of income (early only a few: the metal is the army's); demand counts before REZ_START_FRAME too (reclaim in front
                 -- of the base pays for itself).  REZ_OVERFLOW: more than this past the rez lab's queue, the T1 bot labs make rez bots too.
                 REZ_DEMAND = O("REZ_DEMAND", true), REZ_INCOME_PER_BOT = O("REZ_INCOME_PER_BOT", 8), REZ_OVERFLOW = O("REZ_OVERFLOW", 4),
+                -- REZ_FLOOR_PAYS (2026-11-22, KPF 16; the floor made REZ_BASE + army / 15 rez bots from 5:00 with no wrecks at all): each floor bot needs
+                -- this many x a rez bot's cost of wreck metal in the broker's zone (rez_broker Demand().reclaim).  false = the old unconditional floor.
+                REZ_FLOOR_PAYS = O("REZ_FLOOR_PAYS", false),
                 sclBorn = {},                                                 -- [unitID] = true: started in a scout lab (the scout wing's, not counted as our scouts)
                 SUP_BUDGET = O("SUPPORT_FROM_BUDGET", true),                  -- support orders spend the army budget (never refused by it): support is army, not extra
                 -- SUPPORT_ORDERS (2026-11-01, CORE_v4): the support elements are ordered through bar_framework/lab_orders.lua (WG.LabOrders: army_groups
@@ -1046,6 +1049,12 @@ end
 -- REZ_MAX and one per REZ_INCOME_PER_BOT of income; minus what we have; plus the army groups' rez elements.
 function SQUAD.RezRoom(mb, frame, metalIncome, have)
     local floor = frame < REZ_START_FRAME and 0 or (REZ_BASE + math.floor(((mb and mb.armyCount) or 0) / REZ_PER_ARMY))
+    if SQUAD.REZ_FLOOR_PAYS and floor > 0 then
+        local rd = UnitDefNames and UnitDefNames[ROLES.Get("rez_bot")]
+        local per = SQUAD.REZ_FLOOR_PAYS * ((rd and rd.metalCost) or 130)
+        local reclaim = (mb and mb.rez and mb.rez.reclaim) or 0
+        floor = math.min(floor, math.floor(reclaim / math.max(1, per)))
+    end
     local want = floor
     local d = SQUAD.REZ_DEMAND and mb and mb.rez
     if d and (d.want or 0) > 0 then
@@ -1804,7 +1813,12 @@ function SQUAD.WrapCallins(names)
     end
 end
 
+SQUAD.TICK_PHASE = O("TICK_PHASE", 0)   -- (2026-11-22, KPF 20) the 60-frame tick runs this many frames late (off the unit / macro planning frames); CORE_v4 41
 function widget:GameFrame(frame)
+    if SQUAD.TICK_PHASE > 0 then
+        if frame < SQUAD.TICK_PHASE then return end
+        frame = frame - SQUAD.TICK_PHASE
+    end
     if frame % 60 ~= 0 then return end
     if not myTeamID or not lb then return end
     if frame % 300 == 0 and WG and WG.CapMode and WG.CapMode.on then SQUAD.CapPurge(frame) end
@@ -1907,6 +1921,8 @@ function widget:GameFrame(frame)
     -- answer the same shortfall.
     C.fighterValue  = Have("fighter", frame, true)
     C.fighterWant   = FighterWant(frame)
+    -- (2026-11-22, KPF 27) published for the nano-column block's T2 air lab gate: are the labs short of fighters?
+    if mb then mb.fighters = { want = C.fighterWant, have = C.fighterValue, frame = frame } end
     C.defendersHave = Have("defender", frame)
     C.scoutsHave    = Have("scout", frame)
     C.scoutRoom     = ((mb and mb.scoutWant) or SCOUT_TARGET) - C.scoutsHave

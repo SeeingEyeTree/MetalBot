@@ -17,6 +17,14 @@ M.CFG = {
     UNKNOWN_MULT = 1.25,  -- a radar dot is worth this x its guessed type
     SCOUT_WEIGHT = 0.1,   -- a seen scout counts at this x its cost
     MIN_VALUE   = 120,    -- a threat worth less than this gets no cover (a lone scout)
+    -- Small early raids (2026-11-22, KPF 6; human game G2: 3 Rovers killed ~30 eco + 6 cons from 3:27 and nobody answered -- at SCOUT_WEIGHT 0.1 they
+    -- were worth ~9 against MIN_VALUE 120).  Both opt-in (false = the old rule):
+    -- SCOUT_RAID_R: a scout this close to an area member (the eco) is raiding, not scouting -- it counts its full cost.
+    SCOUT_RAID_R = false,
+    -- MIN_VALUE_INC_S: the "worth answering" floor scales with our income -- income x this many seconds, between MIN_VALUE_FLOOR and MIN_VALUE
+    -- (at 15 m/s and 3 s: 45 -- one Rover pair; at 40+ m/s the old 120).
+    MIN_VALUE_INC_S = false,
+    MIN_VALUE_FLOOR = 25,
     COVER_MULT  = 1.2,    -- defenders must be worth this x the threat
     CONE_COS    = 0.5,    -- a moving threat points at the member inside +-60 degrees of its heading
     LINE_OFF    = 400,    -- the defence line stands this far out from the threatened member
@@ -43,6 +51,7 @@ function M.New(o)
     for k, v in pairs(o.cfg or {}) do C[k] = v end
     local TM, EI, UQ, MM = o.TM, o.EI, o.UQ, o.MM
     local myAllyID = o.allyID
+    local myTeamID = o.teamID
     local TH = { cfg = C }
     local hist, old, nextId = {}, {}, 1
     local fortLogged = {}
@@ -73,6 +82,16 @@ function M.New(o)
         for _, a in ipairs(o.areas()) do if a.N() > 0 and a.Dist(x, z) <= (a.cfg.SIDE_R or C.SIDE_R) then return true end end
         return false
     end
+    local function NearEco(x, z, r)
+        for _, a in ipairs(o.areas()) do if a.N() > 0 and a.Dist(x, z) <= r then return true end end
+        return false
+    end
+    -- the smallest threat worth cover (MIN_VALUE_INC_S: scaled by income)
+    function TH.MinValue()
+        if not C.MIN_VALUE_INC_S or not myTeamID then return C.MIN_VALUE end
+        local _, _, _, inc = Spring.GetTeamResources(myTeamID, "metal")
+        return math.max(C.MIN_VALUE_FLOOR, math.min(C.MIN_VALUE, (inc or 0) * C.MIN_VALUE_INC_S))
+    end
 
     local function Cluster(frame)
         local groups = {}
@@ -86,7 +105,9 @@ function M.New(o)
                 if defID then
                     if UQ.is_mobile(defID) and IsGround(defID) then
                         v, sp = Value(defID), Speed(defID)
-                        if UQ.is_scout and UQ.is_scout(defID) then v = v * C.SCOUT_WEIGHT end
+                        if UQ.is_scout and UQ.is_scout(defID) and not (C.SCOUT_RAID_R and NearEco(c.x, c.z, C.SCOUT_RAID_R)) then
+                            v = v * C.SCOUT_WEIGHT
+                        end
                     end
                 elseif EI and EI.GuessType then
                     local g = EI.GuessType(cid)
@@ -124,8 +145,9 @@ function M.New(o)
         end
         for id, h in pairs(hist) do if frame - h.f > 2 * C.TTL then hist[id] = nil end end
         local out = {}
+        local minV = TH.MinValue()
         for _, g in ipairs(groups) do
-            if g.v >= C.MIN_VALUE then
+            if g.v >= minV then
                 g.vx, g.vz = g.wvx / g.v, g.wvz / g.v
                 g.speed = math.sqrt(g.vx * g.vx + g.vz * g.vz)
                 g.typeSpeed = g.wsp / g.v

@@ -18,9 +18,11 @@
 --   LIFT.Request(uid, x, z, prio, key)   -- (re)asks; a waiting job takes the new spot, a job in the air keeps its own
 --   LIFT.Busy(uid) -> bool               LIFT.Waiting(uid) -> bool         LIFT.Cancel(uid)
 --   LIFT.Update(frame)                   -- every 30 frames (unit_runtime's tick)
+-- Transports are claimed through bar_framework/transport_broker.lua (owner "air_lift", prio 10): one taken by a higher-prio owner leaves the pool.
 -- Logs [LIFT] rows.  Published as WG.AirLift.
 
 local AT = VFS.Include("LuaUI/Widgets/bar_framework/air_transport.lua")
+local TBm = VFS.Include("LuaUI/Widgets/bar_framework/transport_broker.lua")   -- who owns which transport (2026-11-22): the pool takes only free ones
 local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
 
 local M = {}
@@ -148,14 +150,21 @@ local function Adopt(frame)
     local ferry = {}
     for _, tid in ipairs((O.WG and O.WG.NcFerryTids) or {}) do ferry[tid] = true end
     for _, tid in ipairs((O.WG and O.WG.SinkLiftTids) or {}) do ferry[tid] = true end     -- the metal sink's own (sink_lift.lua)
+    local TB = TBm.Get(O.WG)
+    TB.Update(frame)
     for _, tid in ipairs(Spring.GetTeamUnitsByDefs(Spring.GetMyTeamID(), ids) or {}) do
-        if not trans[tid] and not ferry[tid] and not Spring.GetUnitIsBeingBuilt(tid) then
+        if not trans[tid] and not ferry[tid] and not Spring.GetUnitIsBeingBuilt(tid) and TB.Claim("air_lift", tid, 10) then
             trans[tid] = Spring.GetUnitDefID(tid)
             Spring.Echo(string.format("[LIFT] %s transport %d (%s) joins the pool", Clock(frame), tid, UnitDefs[trans[tid]].name))
         end
     end
     for tid in pairs(trans) do
-        if not Alive(tid) or ferry[tid] then trans[tid], parked[tid] = nil, nil end
+        if not Alive(tid) or ferry[tid] or TB.Owner(tid) ~= "air_lift" then
+            if Alive(tid) and TB.Owner(tid) == "air_lift" then TB.Release("air_lift", tid) end
+            if AT.Job(tid) then AT.Cancel(tid) end         -- taken by another owner mid-job: its cargo goes back to waiting
+            for _, j in pairs(jobs) do if j.tid == tid then j.state, j.tid = "wait", nil end end
+            trans[tid], parked[tid] = nil, nil
+        end
     end
 end
 

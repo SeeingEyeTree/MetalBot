@@ -72,3 +72,41 @@ Keep it light: a measure that does not separate before from after on real runs i
       8-11 min is the column fill.
     - Old-definition `to_bp` included labs, rez bots and decoys, so both bots read above the threshold; that is fixed now (above).
       Re-check the 1.4 threshold once results carry the spend rows (`result["bot_echo"]`) for more games.
+
+## 2. T2 air labs built before the standing ones are used (2026-11-22, KPF 27)
+- **Problem.** User, after a CORE_v4 game vs CORE_v4_base: "~3 t2 air labs going up at ~11 min in the nano col ... each one only built a
+  few units and it stalled on metal while making them." In the earlier real game, 13.2k metal went into labs at 8-11 min.
+- **Root cause.** The nano-column block planned T2 air labs from income and air signals, never from how much the standing labs produced
+  (`nano_cols/fronts.lua` `LabsWanted`):
+  - one more lab per `NC_T2_LAB_STEP` 400 m/s of income;
+  - +`NC_T2_LAB_AIR_EXTRA` 2 for ANY enemy air near a raid, with the first lab's bar lowered to 0.6x;
+  - +1 while the bank floats, up to `NC_T2_LABS_MAX` 10.
+  In that game, 459 metal of enemy air at 7:57 put 3 labs up at 9:01-10:33 on ~600 m/s. A lab rolls out one unit at a time, so more
+  labs only add output once the standing ones are busy and fed (user: "you would want to put the metal into figs if you actually need more
+  air, not a t2 lab").
+- **Why nothing flagged it:**
+  - BP:eco (#1) leaves labs out on purpose (production, not build power);
+  - `fac_bp_useful` counts build power IN REACH of a lab, not what the lab uses;
+  - `production_idle` fires only with half the labs empty AND >30% metal banked (here the bank was empty: labs half-fed, not idle).
+- **Fix.** `NC_T2_LAB_NEED` (on in CORE_v4): the first T2 air lab at `NC_T2_LAB_INCOME`, then one more only when every finished block lab
+  is >= 50% utilized (60 s average, `NC_T2_LAB_UTIL`), one at a time, no cap. The air / float / step rules and the max are ignored under it.
+  An earlier same-day version (scaled air, bank and 2-min gates, a cap) was replaced by the utilization rule at the user's request.
+- **Measure (where it lives):**
+  - **lab utilization** = min(1, (lab BP + BP assisting its build) / (build time of the unit it builds / 2.5 s)), 0 while idle.
+    2.5 s per unit is a guess (roll-off time; unit-dependent).
+  - Tracker (`metalbot_stats_tracker.lua` `probeLabs`, once a second, averaged per eco row): `lab_util` (all labs), `lab_util_t2air`,
+    `t2air_labs` (most finished T2 air labs at once). The bot's copy of the formula: `bar_framework/lab_util.lua`.
+  - `find_weakness.py` rule `lab_underused`: 2+ T2 air labs at < 0.5 utilization in at least 2 eco rows (`LAB_UTIL_MIN`).
+  - The bot logs `[NC] T2 air lab utilization <id>:<util>` every minute.
+- **Before -> after** (one real game, CORE_v4 vs CORE_v4_base, 15 min, `--server single`, 2026-11-22; the base runs the old rule on the
+  same framework; the tracker logs both teams):
+  - old rule (CORE_v4_base): 2 T2 air labs at 11:00, 4 from 12:00, at 0.12-0.20 utilization. `lab_underused` flags it: 9 rows, worst
+    14:00 (4 labs at 0.12), ~3.2 labs' worth unused on average.
+  - new rule (CORE_v4): 1 T2 air lab from ~11:00, 0.07-0.24 utilization; not flagged. CORE_v4 won on phi.
+  - eco_sim (4 seeds, no enemy air): 1 lab at ~9:15 in all seeds, peak utilization 0.31-0.47, so no second lab. Metal spent 1.28M vs 1.28M.
+  - Still open: even the single lab runs at ~0.1-0.25. It is fed few nanos or has an empty queue (KPF 27 notes).
+- **Follow-up, same day:**
+  - `NC_LAB_FEED` feeds the lab with nanos instead of adding labs (KPF 27).
+  - The tracker's `labs` row (`name#id=util/helpBP` per lab, every eco row) found the spine's T1 labs idle half the time with 1.4-5.8k BP
+    of help (KPF 44).
+

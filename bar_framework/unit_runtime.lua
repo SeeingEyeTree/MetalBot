@@ -78,7 +78,11 @@ function M.ArmyMode(cur, x, o)
     return "defend", ratio
 end
 
-M.OPTIONS = { FAST_RAIDERS = true, RAID_SQUAD = true, RAID_CARRY = true, ENEMY_INTEL = true, PICKET = true, CLICK_ARMY = true, HOLD_HOME = true, RAID_RESPONSE = true, SPINE_GARRISON = true, HOME_DEFENCE = true, MECH = true, BOMB_RUN = true, ENDGAME = true, STUN_KILL = true, AIR_WING = true, REZ_BROKER = true, SCOUT_NET = true, SUPPORT = true, AA_LAUNCH_WAIT_S = true, SCOUT_WING = true, SUPPORT_FIRST = true, AIR_LIFT = true, SUPPORT_OFF_GRACE_S = true, AREA_DEFENCE = true, PROXY_ARMY = true, LRPC = true, CAP_CULL = true, SAFE_ROUTE = true, RETREAT_DEEP = true, RETREAT_AWAY = true }
+M.OPTIONS = { FAST_RAIDERS = true, RAID_SQUAD = true, RAID_CARRY = true, ENEMY_INTEL = true, PICKET = true, CLICK_ARMY = true, HOLD_HOME = true, RAID_RESPONSE = true, SPINE_GARRISON = true, HOME_DEFENCE = true, MECH = true, BOMB_RUN = true, ENDGAME = true, STUN_KILL = true, AIR_WING = true, REZ_BROKER = true, SCOUT_NET = true, SUPPORT = true, AA_LAUNCH_WAIT_S = true, SCOUT_WING = true, SUPPORT_FIRST = true, AIR_LIFT = true, SUPPORT_OFF_GRACE_S = true, AREA_DEFENCE = true, PROXY_ARMY = true, LRPC = true, CAP_CULL = true, SAFE_ROUTE = true, RETREAT_DEEP = true, RETREAT_AWAY = true, GOALS = true }
+-- GOALS (user 2026-11-22; nil = off; true or a cfg table = bar_framework/goal_system.lua's M.CFG keys): the goal system STUB -- LOGS ONLY.
+-- Every 10 s it lists the enemy regions of interest (commander, labs, eco, reclaim fields worth >= 10 s of our income) with their
+-- defence, scores each against the tools in tools/*.lua (good_vs / bad_vs tags from tools/tags.lua), logs [GOAL] rows and publishes
+-- WG.MetalBot.goal.  It gives no orders and sets neither stance nor share.  knowledge/bots/goal_system_2026-11-22.md.
 -- PROXY_ARMY (user 2026-11-08, the proxy base; nil = off): { GROUPS = 2, RELEASE_STATIC = n | nil, RELEASE_S = 120, MAX_GROUPS = 4, WANT_AV = 6000, COVER = 1.5,
 -- MORE_S = 15, MORE_EVERY_S = 60 }.  When the macro side's proxy_base.lua publishes a spot (WG.ProxyBase),
 -- GROUPS raid groups stop raiding and take it (click_army PROXY: clear it, then hold a line in front of it); mb.proxyArmy tells proxy_base when
@@ -103,6 +107,9 @@ if K.HEAL_PULL == nil then K.HEAL_PULL = { BASE = 2, PER_REZ = 0.1, MAX = 6, HEA
 -- ground unit built before that frame stays home as a guard (up to EARLY_MAX).  false = the old behaviour.
 if K.HOME_DEFENCE == nil then K.HOME_DEFENCE = { R = 700, SLACK = 150, POST_R = 550, LEASH = 250, GROUP_UNDER = 6, EARLY_UNTIL = 5 * 60 * 30, EARLY_MAX = 10 } end
 if K.STUN_KILL == nil then K.STUN_KILL = true end     -- user 2026-10-26: on for every CORE variant (STUN_KILL = false opts out)
+-- AA_CHASE (2026-11-22, KPF 9): the base AA screen MOVEs toward enemy bombers / gunships seen within R of its post (at most LEASH out), not only in the
+-- 8-bomber rush.  { R, LEASH, AGE } or false (default: off; the screen FIGHTs on fixed posts).
+if K.AA_CHASE == nil then K.AA_CHASE = false end
 do
     local sn = {}
     for k, v in pairs(K.SCOUT_NET or {}) do sn[k] = v end
@@ -1297,12 +1304,27 @@ local function UpdateGroundAA(frame)
     table.sort(screen)
     local sbx, sbz = baseX, baseZ
     if MM and MM.Ready() then sbx, sbz = MM.Base() end          -- the ring is round the eco footprint, not the commander's spawn (user 2026-10-28)
+    local AC = K.AA_CHASE
     for i, uid in ipairs(screen) do
         local a = (i - 1) / #screen * 2 * math.pi
         local x, z = sbx + math.cos(a) * GROUND_AA.SCREEN_R, sbz + math.sin(a) * GROUND_AA.SCREEN_R
         if MM then x, z = MM.Clamp(x, z, MAP_MARGIN) end
+        -- AA_CHASE (2026-11-22, KPF 9): enemy air that hits the ground (bombers, gunships) seen within R of the post -> MOVE toward it, at most LEASH
+        -- out of the post (MOVE: the screen fires on the way and does not stop for ground targets)
+        local ax, az
+        if AC and EI and EI.AirGroundNearest then ax, az = EI.AirGroundNearest(frame, x, z, AC.R or 1500, AC.AGE or 90) end
         if not (HOST and HOST:IsHeld(uid, frame)) then          -- (a Lasher range_kite is stepping back: not re-posted until the step is done)
-            ARMY.Claim(ARMY.PRIO.HOME_GUARD, uid, { role = "AA_SCREEN", cmd = CMD_FIGHT, x = x, z = z }, frame)
+            if ax then
+                local dx, dz = ax - x, az - z
+                local d = math.sqrt(dx * dx + dz * dz)
+                local step = math.min(d, AC.LEASH or 900)
+                local mx, mz = x, z
+                if d > 1 then mx, mz = x + dx / d * step, z + dz / d * step end
+                if MM then mx, mz = MM.Clamp(mx, mz, MAP_MARGIN) end
+                ARMY.Claim(ARMY.PRIO.HOME_GUARD, uid, { role = "AA_SCREEN", cmd = CMD_MOVE, x = mx, z = mz }, frame)
+            else
+                ARMY.Claim(ARMY.PRIO.HOME_GUARD, uid, { role = "AA_SCREEN", cmd = CMD_FIGHT, x = x, z = z }, frame)
+            end
         end
     end
     -- unit_runtime (user 2026-10-25: the Tigers "had no AA with them"): with attack groups out, the escorts are shared over ALL of
@@ -2084,6 +2106,13 @@ function widget:Initialize()
     RC = Load("rez_crew")
     if RC then RC.Init{ MM = MM, UQ = UQ, EI = EI, ARMY = ARMY,
                         teamID = myTeamID, allyID = myAllyID } end
+    -- GOALS: the goal system stub (logs only)
+    NET.gs = (K.GOALS and EI) and Load("goal_system") or nil
+    if NET.gs then
+        NET.gs.Init{ EI = EI, RC = RC, TL = Load("tool_loader"), MM = MM, teamID = myTeamID,
+                     cfg = type(K.GOALS) == "table" and K.GOALS or nil,
+                     ArmyValue = function() return (WG and WG.MetalBot and WG.MetalBot.armyValue) or 0 end }
+    end
     RB = (RC and K.REZ_BROKER) and Load("rez_broker") or nil
     if RB then RB.Init{ RC = RC, MM = MM, ARMY = ARMY, EI = EI, UQ = UQ, combat = combatUnits,
                         -- PROXY_ARMY: the proxy's own rez bots (its bot lab's) work only at the proxy while it stands
@@ -3592,6 +3621,10 @@ function widget:GameFrame(frame)
         end
     end
     if EI and frame % MECH.INTEL_PERIOD == 0 then S("enemy_intel", EI.Scan, frame) end
+    if NET.gs and frame % NET.gs.CFG.PERIOD == 0 then                          -- GOALS: the goal system stub (logs only)
+        S("goal_system", NET.gs.Step, frame)
+        if WG and WG.MetalBot then WG.MetalBot.goal = NET.gs.Last() end
+    end
 
     -- Scan for enemies every ~5s.  Sector freshness is now tracked by scout_plan.
     if frame % 150 == 0 then

@@ -373,6 +373,23 @@ function M.AirGroundNear(frame, x, z, radius, maxAge)
     return total
 end
 
+-- The nearest enemy air unit that can hit the ground (as AirGroundNear) last seen within `radius` of (x, z) and no more than `maxAge` frames
+-- ago -> its x, z, value, unit id (nil when none).  2026-11-22 (KPF 9): ground AA moves toward bombers / gunships, not only at the 8-bomber rush.
+function M.AirGroundNearest(frame, x, z, radius, maxAge)
+    local best, bd, r2 = nil, nil, radius * radius
+    for id, rec in pairs(seen) do
+        local c = rec.c
+        if c.air and c.armed and c.hitsGnd and not c.scout and frame - rec.frame <= maxAge then
+            local dx, dz = rec.x - x, rec.z - z
+            local d = dx * dx + dz * dz
+            if d <= r2 and (not bd or d < bd) then best, bd = id, d end
+        end
+    end
+    if not best then return nil end
+    local rec = seen[best]
+    return rec.x, rec.z, rec.c.value, best
+end
+
 -- How dangerous is this spot, in value, for a unit of the given channel?  Turrets
 -- count within their weapon range; mobile units only if seen recently, since their
 -- remembered position goes stale fast.

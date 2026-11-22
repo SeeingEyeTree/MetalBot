@@ -152,6 +152,7 @@ def build_team_summary(team_id, players, team_stats, checkpoints_s):
         if snap:
             checkpoints[f"t{t}s"] = {
                 "metalProduced": round(snap["metalProduced"], 1),
+                "metalUsed": round(snap.get("metalUsed", 0), 1),     # spent (2026-11-22: judge eco vs people on this)
                 "energyProduced": round(snap["energyProduced"], 1),
                 "energyWastePct": round(energy_waste_pct(snap), 2),
                 "metalEnergyRatio": round(metal_energy_ratio(snap), 4),
@@ -170,6 +171,7 @@ def build_team_summary(team_id, players, team_stats, checkpoints_s):
         "skill": player.get("skill"),
         "final": {
             "metalProduced": round(last.get("metalProduced", 0), 1),
+            "metalUsed": round(last.get("metalUsed", 0), 1),
             "energyProduced": round(last.get("energyProduced", 0), 1),
             "energyWastePct": round(energy_waste_pct(last), 2),
             "metalEnergyRatio": round(metal_energy_ratio(last), 4),
@@ -251,7 +253,7 @@ def print_report(result: dict, replay_path: Path):
         f = team["final"]
         print(f"--- {team['playerName']} (team {team['teamId']}, {team['faction']}, "
               f"rank {team['rank']}, skill {team['skill']}) ---")
-        print(f"  Final metal produced:   {f['metalProduced']:.0f}")
+        print(f"  Final metal produced:   {f['metalProduced']:.0f}   metal USED (spent): {f.get('metalUsed', 0):.0f}")
         print(f"  Final energy produced:  {f['energyProduced']:.0f}   (wasted: {f['energyWastePct']:.1f}%)")
         print(f"  Metal:Energy production ratio: {f['metalEnergyRatio']:.4f}")
         print(f"  Peak metal income rate: {team['peakMetalIncomeRate']:.1f} M/s")
@@ -260,7 +262,7 @@ def print_report(result: dict, replay_path: Path):
               + (f"   (ratio {f['combatValueRatio']:.2f})" if f['combatValueRatio'] else ""))
         print("  Checkpoints:")
         for label, cp in team["checkpoints"].items():
-            print(f"    {label:>6}: metal={cp['metalProduced']:.0f} energy={cp['energyProduced']:.0f} "
+            print(f"    {label:>6}: metal={cp['metalProduced']:.0f} used={cp.get('metalUsed', 0):.0f} energy={cp['energyProduced']:.0f} "
                   f"e-waste={cp['energyWastePct']:.1f}% M:E={cp['metalEnergyRatio']:.4f} "
                   f"unitsBuilt={cp['unitsProduced']} unitsLost={cp['unitsDied']}")
         print()

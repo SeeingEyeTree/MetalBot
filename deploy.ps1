@@ -78,12 +78,8 @@ $files = @(
     "bar_framework\stance_loader.lua",
     "bar_framework\phase_plan.lua",
     "bar_framework\bomb_run.lua",
-    "bar_framework\lab_recycler.lua",
-    "stances\T1_defense.lua",
-    "stances\T1_bombing_run.lua",
-    "stances\T2_defense.lua",
-    "stances\Late_game.lua",
-    "stances\T1_raid.lua"
+    "bar_framework\lab_recycler.lua"
+    # (stances\ is copied whole below; the old per-file list named T1_defense / T2_defense / Late_game, which no longer exist -- 2026-11-22)
 )
 
 # The three controllers come from the bot folder (default candidates\CORE_v4; pass -Bot OK_BOT etc.).
@@ -104,7 +100,7 @@ foreach ($f in $files) {
 
 # Everything under bar_framework\ (including behaviors\), stances\ and blueprints\general\ is copied too, so a new
 # module or behavior needs no entry in the list above.
-foreach ($dir in @("bar_framework", "stances", "machines", "blueprints\general")) {
+foreach ($dir in @("bar_framework", "stances", "machines", "tools", "blueprints\general")) {
     $root = Join-Path $src $dir
     if (-not (Test-Path $root)) { continue }
     Get-ChildItem $root -Recurse -Filter *.lua | ForEach-Object {

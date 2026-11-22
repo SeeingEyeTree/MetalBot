@@ -55,6 +55,8 @@ MACRO.Install(widget, WG, {
     CAP_MODE = {},
     LINE_CONS_HIGH = true,         -- user 2026-11-08: the line's cons build at HIGH builder priority (first dibs on metal over the spine nanos)
     CMDR_TO_SPINE = true,          -- user 2026-10-27: the commander moves to the spine once its part of the row is done
+    TICK_PHASE = 3,                -- 2026-11-22 (KPF 20): the macro's 10-frame tick runs 3 frames after the unit controller's planning frames
+    CMDR_HIDE = true,              -- 2026-11-22 (KPF 10): once the nano-column block is placed the commander hides at its far edge (jammer + 2 AA, cloak when an enemy is near)
     ARMY_SHARE_MAX = 0.8,          -- user 2026-10-29 (BM_akumar6 game: the share sat at 1.0 for 2.5 min and the income went flat): never more than 80% to the army, at least 20% eco
     -- 2026-11-08 (AREA_DEFENCE): v4_rows_raid with the wall stances (12 Incisors / 10 Brutes : 1 Pounder) and defended eco bursts (machines/v4_defence.lua)
     MACHINE    = "v4_demons",      -- user 2026-11-09: v4_defence with T3 = Demons in a line (+ AA when air is near), no Tzar groups; also on the first lab that builds Demons.  Was "v4_defence".
@@ -95,12 +97,17 @@ MACRO.Install(widget, WG, {
         SPINE_EARLY = true,    -- the spine (and with it the labs' army want) starts when the vehicle plant has a site, not with the first grid: the army starts at 4:00, the air lab at 5:30.  (These four options sat inside the comment above until 2026-10-27 and were never applied.)
         NANO_FIRST = 2, GRID_REACH = true, GRID_REACH_WAIT = 1800,    -- a new grid opens only when a finished nano reaches one of its nano spots (replaces the bridge nano); after 60 s of waiting it opens anyway (eco_sim rows6.json: no wait limit 1722 m/s at 18:00, 60 s 2858, 20 s 2774, gate off 2890)
         GRID_BRIDGE = false,   -- every grid starts with 2 chained nanos; a grid out of reach of a nano gets a bridge nano from its neighbour first (user 2026-10-26)
-         VP2 = true, RAID_FOCUS = false, VP_NANO_ASSIST = false, VP_NANOS_FIRST = true, AIR_LAB_NANOS_FIRST = true, AIR_LAB_NANO_ASSIST = false, VP_WAIT_AIR_LAB = false, VP_DONE_FRAME = 4 * 60 * 30 + 15 * 30, GRID_FAST_INCOME = 1, LAB_NANOS_FIRST_GRID = true, GRID_START = { cap = 2, eco = 0, nanos = 2, wait = 30 * 30 }, T2BOT_LAB = true, DECOY_LINE = false, REZ_LAB = true, REZ_LAB_INCOME = 250,
+         VP2 = true, RAID_FOCUS = false, VP_NANO_ASSIST = false, VP_NANOS_FIRST = true, AIR_LAB_NANOS_FIRST = true, AIR_LAB_NANO_ASSIST = false, VP_WAIT_AIR_LAB = false, VP_DONE_FRAME = 4 * 60 * 30 + 15 * 30, GRID_FAST_INCOME = 1, LAB_NANOS_FIRST_GRID = true, GRID_START = { cap = 2, eco = 0, nanos = 2, wait = 30 * 30 }, T2BOT_LAB = false, DECOY_LINE = false, REZ_LAB = true, REZ_LAB_INCOME = 250,
          SCOUT_LAB = true, RADAR_RING = true, NC_RADAR = true, NC_BUILD_AFTER_NANOS = 3, T2BOT_INCOME = 400, NC_T2_LAB_INCOME = 450, NC_WIND_UNTIL_FUSION = 4,
          NC_T2_LABS_MAX = 10, NC_T2_LAB_AIR_EXTRA = 2, NC_T2_LAB_FLOAT_S = 45,
          NC_T1_AIR_LAB = 280,
          NC_WIND_ROWGAP = true,   -- user 2026-11-21: gaps between wind rows (blueprints/general/nc_wind_block_rowgap16.lua): costs a little eco, worth the resilience
          NC_LAB_ONE_FIRST = true,   -- user 2026-11-21: one T2 air lab first, more when wanted (the 2nd one stalled the eco)
+         -- 2026-11-22 (KPF 27, user: too many T2 labs): T2BOT_LAB off (the legacy line T2 bot lab; the spine makes its cons from its own labs), and a
+         -- second+ T2 air lab only once every block lab is >= 50% utilized (NC_T2_LAB_NEED, user: "based on utilization ... remove the max";
+         -- NC_T2_LABS_MAX / NC_T2_LAB_AIR_EXTRA / NC_T2_LAB_FLOAT_S below are ignored under it; knowledge/tracking_log.md #2)
+         NC_T2_LAB_NEED = true,
+         NC_LAB_FEED = { R = 400, UTIL = 0.9 },   -- 2026-11-22 (KPF 27, user): more air = more nanos round the lab (fill its N-col rows, never park them), not more labs
          NC_LEAP = { FRONTS = 4, MOST_FRAC = 0.75, CREW = 3, PULL_UNTIL = 8, TRANSPORTS = 3, TRANSPORTS_MAX = 8, HOP_AT = 0.5, FILL = { income = 300 } },   -- user 2026-11-21: watch the leapfrog crews in game (eco_sim: ahead to ~10:00, behind 12-20 min; nano_cols/crews.lua)
          NC_PLAN = true, EP_RATIO = false,
          NC_UNIT_FRAC = 0.55 },        -- user 2026-11-08 ("it was building the nano col larger than the unit cap would allow"): the block's eco budget 70% -> 55% of the cap   -- user 2026-11-04: the block's mex / energy choice by look-ahead (nano_cols/plan.lua); the energy push uses the same target (no fixed 15)   -- user 2026-11-01: one T1 air lab in the block from 280 m/s: the air lift's transports (Quakers / flak trucks to their groups) and more fighters   -- user 2026-10-31: a lab block holds TWO T2 air labs; up to 10 labs, 2 more while enemy air is near a raid (raidAir), 1 more while the bank floats over 45 s of income.  T2 earlier (600 -> 400 / 450) but wind goes on until 4 fusions stand (user 2026-10-30: E stalled and metal floated; eco_sim 4 seeds: income at 18:00 2591 vs 2520, metal float at 16:00 11.5k vs 13k)

@@ -103,6 +103,13 @@ M.DEFAULTS = {
     -- opening its 300 BP hardly matters) for a safe spot behind the base, where it builds a jammer and 2 AA turrets.
     CMDR_RETIRE_FRAME   = nil,       -- v3b: never retires (it defends the base; v3 lost 4.6k eco by 10:00)
     CMDR_DANGER_VALUE   = 1500,      -- v3b: evade only when armed enemy value near it is at least this (~12 gators)
+    -- CMDR_HIDE (2026-11-22, KPF 10; human games: the commander was never hidden): once its lane is done and the nano-column block is placed, the commander
+    -- retires to the block edge farthest from the enemy (in nano reach, so it is repaired), builds a jammer + 2 AA there (commander_guard's retire path),
+    -- cloaks only while an enemy is within CMDR_HIDE_CLOAK_R (100 E/s standing), and keeps evading.  Until the block is placed CMDR_TO_SPINE still runs.
+    -- Falls back to commander_guard's own safe spot (behind the base) when there is no block.  false = off.
+    CMDR_HIDE           = false,
+    TICK_PHASE          = 0,         -- (2026-11-22, KPF 20) frames the 10-frame tick runs after frame % 10 == 0 (0 = the old timing; CORE_v4 3)
+    CMDR_HIDE_CLOAK_R   = 1400,
     LINE_CONS_HIGH      = false,     -- user 2026-11-08: the line's cons build at HIGH builder priority (BAR GameCMD.PRIORITY; every builder but the commander is low), so the line eco gets first dibs on metal over the spine nanos
     PING_NAME_FRAME     = 150,       -- user 2026-11-08: ~5 s in, the bot marks its NAME on the map at its commander (who is who in a bot-vs-bot game); 0 = off
     NAME                = "CORE",    -- the bot name in the [CFG] / [CFG-slot_spine] log rows and the line_transition label
@@ -636,14 +643,47 @@ end
 
 -- LINE_CLICK_v2: once the commander is in its lane, commander_guard walks it away from armed enemies near it (the
 -- crew is suspended meanwhile and takes it back when the area is quiet) and cloaks it whenever energy allows.
+-- CMDR_HIDE: the hiding spot -- just outside the nano-column block's long side farthest from the enemy, within nano reach (nil until the block is placed)
+local function CommanderHideSpot()
+    local nc = trans and trans.nc
+    local L = nc and nc.L
+    if not L then return nil end
+    if TS.hideX then return TS.hideX, TS.hideZ end
+    local mb = WG and WG.MetalBot or {}
+    local fx, fz = mb.foeX, mb.foeZ
+    -- the two long sides at the origin row (the fronts grow along a, so the ends are not free for long)
+    local w, OFF = L.width, 56
+    local cands = { { a = 0, c = -OFF }, { a = 0, c = w + OFF } }
+    local best, bd
+    for _, p in ipairs(cands) do
+        local x, z = L.World(p.a, p.c)
+        local mx, mz = Game.mapSizeX or 12288, Game.mapSizeZ or 12288
+        if x > 300 and z > 300 and x < mx - 300 and z < mz - 300 then
+            local d = fx and ((x - fx) ^ 2 + (z - fz) ^ 2) or 0
+            if not bd or d > bd then best, bd = { x, z }, d end
+        end
+    end
+    if not best then return nil end
+    TS.hideX, TS.hideZ = best[1], best[2]
+    return TS.hideX, TS.hideZ
+end
+
 local function UpdateCommanderSafety(frame, res)
     if not (CG and crew and commanderID and TS.cmdPhase == "lane") then return end
     if not (CFG.CMDR_EVADE or CFG.CMDR_CLOAK) then return end
     local mb = WG and WG.MetalBot or {}
     local retire = CFG.CMDR_RETIRE_FRAME and mb.homeX ~= nil
                    and (frame >= CFG.CMDR_RETIRE_FRAME or (crew.lanesDone and crew.lanesDone[1] ~= nil))
+    local hx, hz
+    if CFG.CMDR_HIDE and crew.lanesDone and crew.lanesDone[1] ~= nil then
+        hx, hz = CommanderHideSpot()
+        -- no block (nano cols off or no room): commander_guard's own spot behind the base; a block still being placed: wait (CMDR_TO_SPINE meanwhile)
+        local ncOn = trans and trans.CFG and trans.CFG.NANO_COLS
+        local noBlock = not ncOn or (trans.nc ~= nil and trans.nc.off == true)
+        if hx or noBlock then retire = true end
+    end
     local state = CG.Update(frame, commanderID, res, {
-        retire = retire, homeX = mb.homeX, homeZ = mb.homeZ, foeX = mb.foeX, foeZ = mb.foeZ,
+        retire = retire, homeX = mb.homeX, homeZ = mb.homeZ, foeX = mb.foeX, foeZ = mb.foeZ, safeX = hx, safeZ = hz,
         threats = CFG.CMDR_EVADE and mb.threats or nil, cloakAlways = CFG.CMDR_CLOAK })
     if state == "retired" and not TS.cmdRetired then
         TS.cmdRetired = frame
@@ -651,7 +691,7 @@ local function UpdateCommanderSafety(frame, res)
         TS.cmdEvading = nil
         Spring.Echo(string.format("[LN] %s commander leaves the line for its safe spot", Clock(frame)))
     end
-    if not CFG.CMDR_EVADE or TS.cmdRetired then return end
+    if not CFG.CMDR_EVADE or TS.cmdRetired or TS.cmdAtSpine then return end      -- (at the spine it is no longer the line's to suspend)
     if state == "evading" and not TS.cmdEvading then
         TS.cmdEvading = frame
         LC.Suspend(crew, commanderID)
@@ -668,6 +708,7 @@ end
 -- 300 build power adds to the units and it stands where the garrison and the army are.  No evading from then on (it stays with the garrison).
 local function UpdateCommanderToSpine(frame)
     if not (CFG.CMDR_TO_SPINE and crew and commanderID and SPINE and SPINE.Front and TS.cmdPhase == "lane") then return end
+    if TS.cmdRetired then return end        -- CMDR_HIDE: commander_guard has it now
     if not (crew.lanesDone and crew.lanesDone[1] ~= nil) and not TS.cmdAtSpine then return end
     local geo, blocks = SPINE.Front()
     if not (geo and blocks and blocks[1]) then return end
@@ -889,6 +930,7 @@ function widget:Initialize()
             CG = rG
             CG.Init{ UQ = rQ, teamID = myTeamID, allyID = Spring.GetMyAllyTeamID and Spring.GetMyAllyTeamID() }
             if CFG.CMDR_DANGER_VALUE then CG.DANGER_VALUE = CFG.CMDR_DANGER_VALUE end
+            if CFG.CMDR_HIDE then CG.CLOAK_NEAR_R = CFG.CMDR_HIDE_CLOAK_R or 1400 end
             local cd = UnitDefNames and UnitDefNames["corcom"]
             if cd then
                 Spring.Echo(string.format("[LN] corcom: speed %s hp %s canCloak %s cloakCost %s moving %s decloakDistance %s",
@@ -1064,6 +1106,14 @@ function widget:GameFrame(frame)
         if px and pz and Spring.MarkerAddPoint then Spring.MarkerAddPoint(px, py, pz, label) end
         Spring.Echo("[NAME] team " .. tostring(myTeamID) .. " is " .. label)
     end
+    -- TICK_PHASE (2026-11-22, KPF 20): the macro's 10-frame tick runs this many frames after the unit controller's (which plans on frame % 30 == 0, and
+    -- the labs on % 60), so the three widgets' planning and orders do not all land on one frame.  Everything below sees the frame shifted back by the
+    -- phase, so its own `frame % 30 == 0` steps keep their spacing.
+    local phase = CFG.TICK_PHASE or 0
+    if phase > 0 then
+        if frame < phase then return end
+        frame = frame - phase
+    end
     if not distState or frame % 10 ~= 0 then return end
 
     local S = TS.Safe       -- every subsystem step runs under pcall (ERROR CONTAINMENT above): one failing does not stop the rest
@@ -1074,7 +1124,7 @@ function widget:GameFrame(frame)
     S("con1", ReleaseCon1, frame)
     if TS.cmdEvading == nil then S("commander", UpdateCommander, frame, res) end
     if frame % 30 == 0 then S("commander_spine", UpdateCommanderToSpine, frame) end
-    if frame % 30 == 0 and not TS.cmdAtSpine then S("commander_safety", UpdateCommanderSafety, frame, res) end
+    if frame % 30 == 0 and (not TS.cmdAtSpine or CFG.CMDR_HIDE) then S("commander_safety", UpdateCommanderSafety, frame, res) end
     LC.PAUSED = (CFG.GOV_LINE and trans and trans.ecoPaused) and true or false
     S("line_crew", LC.Update, crew, frame, res)
     S("float", CheckFloat, frame, res)

@@ -34,7 +34,7 @@ local LEDGER = VFS.Include("LuaUI/Widgets/bar_framework/eco_ledger.lua")   -- sp
 local UQ = VFS.Include("LuaUI/Widgets/bar_framework/unit_query.lua")   -- the per-frame unit snapshot (C5)
 local RegisterJobs                                                       -- defined below the jobs it registers
 
-LT.NIL_OPTIONS = { "GRID_FOCUS", "AIR_LAB_INCOME", "NANO_CREW_PAUSE_SHARE", "SHARE_GOV_ALPHA_FLOOR", "SHARE_GOV_ALPHA_CAP", "SHARE_GOV_MIN_ALPHA", "NANO_FIRST", "ANTINUKE_GRIDS", "BANK_LOW", "CAPSTONE_MAX", "CAP_SLACK_FRAC", "CONSOLIDATE_MAX", "CON_HOLD", "EARLY_CAPSTONES", "EARLY_CAPSTONE_NANOS", "FAST_OPEN_CAP", "HELP_ANY", "HELP_MAX", "HELP_NANOS", "NANO_CREW_NANOS", "PLANNER_CFG", "PLANNER_NEW_CELLS", "PLANNER_ONLY", "RECLAIM_BUDGET_FRAC", "RECLAIM_EVERY", "RETROFIT_FLOAT_BATCH", "RETROFIT_FLOAT_FRAC", "SPEND_SLOW", "STACK_HALF", "TIGHT_FLOAT_FRAC", "TIGHT_FLOAT_FRAMES", "TIGHT_FLOAT_START", "WIND_LATTICE", "EP_RATIO", "EP_BANK_SECONDS", "NC_BUILD_AFTER_NANOS", "NC_WIND_UNTIL_FUSION" }   -- options whose default is nil on purpose (bot_config.lua does not warn about them)
+LT.NIL_OPTIONS = { "GRID_FOCUS", "AIR_LAB_INCOME", "NANO_CREW_PAUSE_SHARE", "SHARE_GOV_ALPHA_FLOOR", "SHARE_GOV_ALPHA_CAP", "SHARE_GOV_MIN_ALPHA", "NANO_FIRST", "ANTINUKE_GRIDS", "BANK_LOW", "CAPSTONE_MAX", "CAP_SLACK_FRAC", "CONSOLIDATE_MAX", "CON_HOLD", "EARLY_CAPSTONES", "EARLY_CAPSTONE_NANOS", "FAST_OPEN_CAP", "HELP_ANY", "HELP_MAX", "HELP_NANOS", "NANO_CREW_NANOS", "PLANNER_CFG", "PLANNER_NEW_CELLS", "PLANNER_ONLY", "RECLAIM_BUDGET_FRAC", "RECLAIM_EVERY", "RETROFIT_FLOAT_BATCH", "RETROFIT_FLOAT_FRAC", "SPEND_SLOW", "STACK_HALF", "TIGHT_FLOAT_FRAC", "TIGHT_FLOAT_FRAMES", "TIGHT_FLOAT_START", "WIND_LATTICE", "EP_RATIO", "EP_BANK_SECONDS", "NC_BUILD_AFTER_NANOS", "NC_WIND_UNTIL_FUSION", "NC_T2_LAB_TARGET_S" }   -- options whose default is nil on purpose (bot_config.lua does not warn about them)
 LT.CFG = {
     GAP            = 48,          -- elmos between the line's outer edge and the first grid
     NANO_FIRST     = nil,         -- n: every grid's first jobs are n nanos, chained (a nano a finished nano reaches first); nil = the blueprint's order
@@ -407,6 +407,16 @@ LT.CFG = {
     NC_T2_LAB_AIR_EXTRA = 0,           -- (user 2026-10-31) raidAir.active (enemy air-to-ground units near a raid): this many more labs ...
     NC_T2_LAB_AIR_INCOME_FRAC = 0.6,   -- ... and the first from this share of NC_T2_LAB_INCOME
     NC_T2_LAB_FLOAT_S = 0,             -- one more lab while the metal bank holds more than this many seconds of income (0 = off)
+    NC_T2_LAB_NEED    = false,         -- (2026-11-22, KPF 27) true: the first T2 air lab at NC_T2_LAB_INCOME, then one more only when every block lab runs
+                                       -- at >= NC_T2_LAB_UTIL of its possible output (bar_framework/lab_util.lua), one at a time, no cap; the STEP / AIR /
+                                       -- FLOAT / MAX options are ignored
+    NC_T2_LAB_UTIL    = 0.5,           -- (NEED) every finished block lab at least this utilized (60 s average) before the next one
+    NC_T2_LAB_UTIL_AGE_S = 60,         -- (NEED) ... and sampled for at least this long
+    NC_T2_LAB_TARGET_S = nil,          -- (NEED) seconds per unit that saturate a lab; nil = lab_util's measured floor (air 1.5 s, ground 2.0 s; lab_sweep)
+    NC_LAB_FEED       = false,         -- (2026-11-22, KPF 27) { R = 400, UTIL = 0.9 }: while fighters are short and enemy air is known (X.NcAirDemand), feed the
+                                       -- block's T2 air labs instead of adding labs -- nanos within R
+                                       -- of a lab that is building are never parked, and while such a lab is under UTIL the nano fronts beside it fill the
+                                       -- rows the pattern skipped within R of it first (also in T1).  false = off          -- (NEED) seconds per unit that saturate a lab (the unit must roll off the pad; a guess, unit-dependent)
     NC_LAB_SPACING    = 4,             -- ... no two within this many block rows in neighbouring building columns
     NC_CON_LAB        = true,          -- ... the oldest is held for T2 cons (macro TileLabHold) while the retro fronts want cons
     NC_RECOVER        = true,          -- rebuild lost blocks and nano rows (nano_cols/recovery.lua) ...

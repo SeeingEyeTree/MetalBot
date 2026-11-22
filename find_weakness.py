@@ -317,6 +317,25 @@ def bp_overbuilt(m):
                    "check eco_sim compare payback_s / bp_eco / bpt_* rows")
 
 
+# lab_underused (knowledge/tracking_log.md #2, KPF 27): T2 air labs built ahead of their use.  A lab rolls out one unit at a time, so a
+# second lab adds output only once the first is busy and fed (lab_util: lab + assisting BP vs the unit's build time / 2.5 s).
+LAB_UTIL_MIN = 0.5
+
+
+def lab_underused(m):
+    bad = [e for e in m.by_kind.get("eco", [])
+           if e.get("t2air_labs", 0) >= 2 and "lab_util_t2air" in e and e["lab_util_t2air"] < LAB_UTIL_MIN]
+    if len(bad) < 2:
+        return None
+    worst = max(bad, key=lambda e: e["t2air_labs"] * (1 - e["lab_util_t2air"]))
+    idle = sum(e["t2air_labs"] * (1 - e["lab_util_t2air"]) for e in bad) / len(bad)
+    ev = [f"{len(bad)} eco rows with 2+ T2 air labs at under {LAB_UTIL_MIN:.0%} utilization (first {mmss(bad[0]['frame'])})",
+          f"worst {mmss(worst['frame'])}: {worst['t2air_labs']} labs at {worst['lab_util_t2air']:.2f}; on average {idle:.1f} labs' worth unused",
+          "utilization = (lab + assisting BP) / (build time of the unit it builds / 2.5 s), 0 while idle (tracker lab_util_t2air)"]
+    return finding("lab_underused", 25 + min(50, 12 * idle), "T2 air labs built before the ones standing are used", ev,
+                   "more labs only once every lab is >= 50% utilized (line_transition NC_T2_LAB_NEED); feed the labs nanos / queue first")
+
+
 def production_idle(m):
     bad = []
     for u in m.by_kind.get("units", []):
@@ -563,7 +582,7 @@ DETECTORS = [early_threat_undefended, no_early_warning, late_scouting, no_counte
              no_ground_defense, builder_attrition, metal_float, production_idle,
              undefended_economy, slow_macro, unit_cap_pressure, army_scattered, bad_trades,
              piecemeal_engagement, aa_coverage_gap, strategic_exposure, commander_exposed,
-             radar_warning_unused, bp_overbuilt]
+             radar_warning_unused, bp_overbuilt, lab_underused]
 
 
 def compare(m):

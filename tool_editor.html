@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool Editor</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2128;--border:#30363d;--text:#c9d1d9;--dim:#8b949e;--blue:#1f6feb;--green:#2ea043;--amber:#d29922;--red:#f85149}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:12px "Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:4px 8px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.success{background:var(--green);border-color:var(--green);color:#fff}
+button.danger{color:var(--red)}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+button.sm{padding:1px 6px;font-size:11px}
+#toolbar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+#toolbar .sp{flex:1}
+#main{flex:1;display:flex;min-height:0}
+#left{width:340px;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--panel)}
+#center{flex:1;overflow:auto;padding:10px;min-width:380px}
+#right{width:420px;border-left:1px solid var(--border);background:var(--panel);overflow:auto;padding:10px}
+#tabs{display:flex;gap:4px;padding:6px 8px 0}
+#tabs button{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#filters{padding:8px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.pills{display:flex;gap:4px;flex-wrap:wrap}
+.pill{padding:2px 8px;border-radius:10px;font-size:11px}
+#cards{flex:1;overflow:auto;padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-content:start}
+#toollist{flex:1;overflow:auto;padding:6px;display:none;flex-direction:column;gap:6px}
+.card{display:flex;gap:6px;align-items:center;padding:4px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;cursor:pointer}
+.card:hover{border-color:var(--blue)}
+.card.in{border-color:var(--green)}
+.card img,.row img{width:40px;height:40px;object-fit:cover;border-radius:3px;background:#0006;flex:none}
+.card .t{min-width:0}.card .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.tcard{padding:6px 8px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;cursor:pointer}
+.tcard:hover{border-color:var(--blue)}
+.tcard.cur{border-color:var(--green)}
+.tcard b{display:block}
+.dim{color:var(--dim);font-size:11px}
+#count{padding:4px 8px;color:var(--dim);border-top:1px solid var(--border)}
+.row{display:grid;grid-template-columns:40px 1.3fr 90px 1fr 70px 60px;gap:8px;align-items:center;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:4px;margin-bottom:6px}
+.row .nm{min-width:0}.row .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row input[type=number]{width:70px}.row input[type=range]{width:100%}
+.row .note{grid-column:2/-1;display:flex;flex-direction:column;gap:4px}
+.row .note input{width:100%}
+.hdr{display:grid;grid-template-columns:40px 1.3fr 90px 1fr 70px 60px;gap:8px;padding:0 6px 4px;color:var(--dim);font-size:11px}
+#bar{display:flex;height:14px;border-radius:3px;overflow:hidden;margin:0 0 10px;background:var(--panel)}
+#bar div{height:100%}
+h3{margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+h3:first-child{margin-top:0}
+label{display:block;margin:6px 0 2px;color:var(--dim)}
+#right input[type=text],#right textarea{width:100%}
+textarea{resize:vertical;min-height:70px}
+#empty{color:var(--dim);padding:30px;text-align:center;border:1px dashed var(--border);border-radius:6px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 12px}
+.checks label{display:flex;gap:4px;align-items:center;margin:0;color:var(--text)}
+.lst{display:flex;flex-direction:column;gap:4px}
+.li{display:flex;gap:4px;align-items:center}
+.li input[type=text]{flex:1}
+.ref{display:grid;grid-template-columns:62px 1fr 26px;gap:4px;align-items:center;padding:4px;border:1px solid var(--border);border-radius:4px;background:var(--panel2)}
+.ref .rn{grid-column:1/-1;display:flex;gap:4px;align-items:center}
+.ref .rn input{flex:1}
+.ref select{padding:3px 2px}
+.badge{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;white-space:nowrap}
+.b-confirmed{background:#2ea04333;color:#56d364}
+.b-contradicted{background:#f8514933;color:#ff7b72}
+.b-unclear{background:#ffffff14;color:var(--dim)}
+.b-none{background:none;color:var(--dim)}
+.budget{display:flex;gap:6px;align-items:center}
+.budget input{width:90px}
+.overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center}
+.overlay.hidden{display:none}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:16px;max-width:900px;max-height:85vh;overflow:auto}
+.modal h2{margin:0 0 8px}
+.modal p{margin:6px 0}
+table.mx{border-collapse:collapse;font-size:11px}
+table.mx th,table.mx td{border:1px solid var(--border);padding:4px 6px;text-align:center;white-space:nowrap}
+table.mx th{color:var(--dim);font-weight:600}
+table.mx th.rh{text-align:right}
+.warn{color:var(--amber)}
+@media (max-width:900px){#main{flex-direction:column}#left,#right{width:auto}#center{min-width:0}}
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button onclick="newTool()">New</button>
+  <button onclick="loadFile()">Load</button>
+  <button class="primary" onclick="saveJson()">Save JSON</button>
+  <button class="success" onclick="exportLua()">Export Lua</button>
+  <button id="bUndo" onclick="undo()">Undo</button>
+  <button id="bRedo" onclick="redo()">Redo</button>
+  <button onclick="normalizeAll()" title="Make all shares equal">Equalise</button>
+  <button onclick="showMatrix()" title="Arena results: every tool against every other tool">Matrix</button>
+  <span class="sp"></span>
+  <span id="status" class="dim"></span>
+  <button onclick="showM('help')">?</button>
+  <input type="file" id="fileIn" accept=".json,.lua" style="display:none">
+</div>
+<div id="main">
+  <div id="left">
+    <div id="tabs"><button id="tUnits" class="on" onclick="tab('units')">Units</button><button id="tTools" onclick="tab('tools')">Tools</button></div>
+    <div id="filters">
+      <input type="text" id="q" placeholder="Search name or internal name..." autocomplete="off">
+      <div class="pills" id="pF"></div>
+      <div class="pills" id="pT"></div>
+      <div class="pills" id="pK"></div>
+      <div class="pills" id="pR"></div>
+    </div>
+    <div id="cards"></div>
+    <div id="toollist"></div>
+    <div id="count"></div>
+  </div>
+  <div id="center">
+    <div id="bar"></div>
+    <div class="hdr"><span></span><span>Unit</span><span>Cost (M / value)</span><span>Share of the tool's spend</span><span>At min / max</span><span></span></div>
+    <div id="rows"></div>
+    <div id="empty">Click a unit on the left to add it to the tool.</div>
+  </div>
+  <div id="right">
+    <h3>Tool</h3>
+    <label>Name (also the file name: tools/&lt;name&gt;.lua)</label><input type="text" id="sName" placeholder="whirlwind_bombers">
+    <label>What is it?</label>
+    <textarea id="sDesc" placeholder="What the tool is and what it is for..."></textarea>
+    <label>How should the units be controlled?</label>
+    <textarea id="sControl" placeholder="Groups, targets, retreat / kite rules, who escorts whom..."></textarea>
+    <label>Regions of interest it is for (targets)</label>
+    <div class="checks" id="targets"></div>
+    <label>Budget, metal-equivalent (metal + energy/70)</label>
+    <div class="budget">min <input type="number" id="bMin" min="0" step="100" placeholder="0"> max <input type="number" id="bMax" min="0" step="100" placeholder="none"></div>
+    <div class="dim" id="bNote"></div>
+
+    <h3>Pros</h3><div class="lst" id="pros"></div><button class="sm" onclick="addLine('pros')">+ pro</button>
+    <h3>Cons</h3><div class="lst" id="cons"></div><button class="sm" onclick="addLine('cons')">+ con</button>
+    <h3>Good vs</h3><div class="lst" id="good_vs"></div><button class="sm" onclick="addRef('good_vs')">+ good vs</button>
+    <h3>Bad vs</h3><div class="lst" id="bad_vs"></div><button class="sm" onclick="addRef('bad_vs')">+ bad vs</button>
+
+    <h3>Measured vs other tools (arena)</h3>
+    <div id="meas" class="dim"></div>
+    <h3>Summary</h3>
+    <div id="sum" class="dim"></div>
+  </div>
+</div>
+
+<div id="m-help" class="overlay hidden" onclick="if(event.target===this)hideM('help')"><div class="modal">
+  <h2>Tool Editor</h2>
+  <p>A <b>tool</b> is a set of units + their behaviours: what the goal system picks to hit a region of interest (enemy commander, labs, eco, a reclaim field) or to defend ours. Click a unit to add it; set each unit's <b>share</b> of the tool's spend (shares total 100%). The <b>budget</b> is how much a tool is worth sending (min) and the most it scales to (max); "At min / max" shows the unit counts it buys.</p>
+  <p><b>Good vs / Bad vs</b> link to another tool, an enemy unit (any faction) or a <b>tag</b> (an enemy situation from <code>tools/tags.lua</code>, e.g. no_aa, fighters). Each link is tested in the combat arena: <code>python combat_arena.py run --set counters</code>; every tool against every tool: <code>--set tools</code>. Then <code>python tool_index.py</code> refreshes this page's data. A badge shows the verdict: <span class="badge b-confirmed">confirmed</span> <span class="badge b-contradicted">contradicted</span> <span class="badge b-unclear">unclear</span> (y = our survival - theirs, mean over the fights).</p>
+  <p><b>Behaviours</b>: names from <code>bar_framework/behaviors/</code>, in order (the first that claims a unit wins). <b>Tunables</b>: <code>kite.step=400, bomber_run.min=6</code>.</p>
+  <p><b>Load</b> opens a tool .lua from <code>tools/</code> (or a saved .json). <b>Export Lua</b> downloads the file the bot reads: put it in <code>tools/</code> and run <code>python tool_index.py</code>. Autosaves to this browser.</p>
+  <button onclick="hideM('help')">Close</button>
+</div></div>
+<div id="m-matrix" class="overlay hidden" onclick="if(event.target===this)hideM('matrix')"><div class="modal">
+  <h2>Tool vs tool (arena)</h2>
+  <p class="dim">Each cell: the row tool's survival minus the column tool's (mean y over the fights; +1 = the row tool won untouched), and the number of fights. Blue = the row tool wins.</p>
+  <div id="mx"></div>
+  <p><button onclick="hideM('matrix')">Close</button></p>
+</div></div>
+
+<datalist id="dlBeh"></datalist>
+<datalist id="dlTool"></datalist>
+<datalist id="dlTag"></datalist>
+<datalist id="dlUnit"></datalist>
+
+<script src="machine_editor/lua_table.js"></script>
+<script src="tool_editor/tool_index.js" onerror="window.TOOL_INDEX=null"></script>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a){if(x==='class')e.className=a[x];else if(x.startsWith('on'))e[x]=a[x];else e.setAttribute(x,a[x])}k.flat().forEach(c=>e.append(c));return e};
+const FAC={arm:'Armada',cor:'Cortex',leg:'Legion'};
+const COLORS=['#58a6ff','#3fb950','#d29922','#f778ba','#a371f7','#ff7b72','#56d4dd','#e3b341','#7ee787','#ffa657'];
+const val=u=>u.metal+u.energy/70;
+const IDX=window.TOOL_INDEX||{tools:[],tags:{},behaviors:{},targets:['commander','labs','eco','reclaim','army','home'],measured:{},margin:0.15,min_fights:4};
+let UNITS=[],BY={};
+const blank=()=>({name:'',desc:'',control:'',targets:[],budget:{min:'',max:''},pros:[],cons:[],good_vs:[],bad_vs:[],units:[]});
+let st=blank();   // units: {n,pct,locked,note,beh,ov,max}
+let hist=[],fut=[],curTab='units';
+const flt={F:new Set(['cor']),T:new Set(),K:new Set(),R:new Set()};
+
+const KIND={Mobile:u=>u.mobile,Structure:u=>!u.mobile,Air:u=>u.air,Land:u=>u.mobile&&!u.air&&!u.naval,Armed:u=>u.armed,Builder:u=>u.builder};
+const ROLE={'Hits air':u=>u.hitsAir,'Hits ground':u=>u.hitsGround,'Cheap (<150 M)':u=>u.metal<150,'Mid (150-600 M)':u=>u.metal>=150&&u.metal<=600,'Expensive (>600 M)':u=>u.metal>600};
+const TARGET_DESC={commander:'kill the enemy commander',labs:'enemy labs / build power',eco:'enemy eco (mex, energy)',reclaim:'claim a wreck field',army:'fight an enemy army',home:'defend our own areas'};
+
+function pills(id,items,set,cb){const c=$(id);c.innerHTML='';items.forEach(([k,label])=>{const b=el('button',{class:'pill'+(set.has(k)?' on':''),onclick:()=>{set.has(k)?set.delete(k):set.add(k);pills(id,items,set,cb);cb()}},label);c.append(b)})}
+function matches(u){
+  const q=$('q').value.trim().toLowerCase();
+  if(q&&!(u.name.includes(q)||u.display.toLowerCase().includes(q)||(u.desc||'').toLowerCase().includes(q)))return false;
+  if(flt.F.size&&!flt.F.has(u.faction))return false;
+  if(flt.T.size&&!flt.T.has(u.tech))return false;
+  for(const k of flt.K)if(!KIND[k](u))return false;
+  for(const k of flt.R)if(!ROLE[k](u))return false;
+  return true;
+}
+function renderCards(){
+  if(curTab!=='units')return renderTools();
+  const c=$('cards');c.innerHTML='';
+  const inComp=new Set(st.units.map(x=>x.n));
+  const list=UNITS.filter(u=>!u.commander&&u.mobile!==false&&matches(u)||(!u.commander&&matches(u)&&flt.K.has('Structure')));
+  list.slice(0,300).forEach(u=>{
+    const t=`${u.display} (${u.name})\n${FAC[u.faction]} T${u.tech}  ${u.metal} M / ${u.energy} E\n${u.desc||''}`;
+    c.append(el('div',{class:'card'+(inComp.has(u.name)?' in':''),title:t,onclick:()=>addUnit(u.name)},
+      el('img',{src:'stance_editor/pics/'+u.name+'.png',loading:'lazy',onerror:function(){this.style.visibility='hidden'}}),
+      el('div',{class:'t'},el('div',{class:'n'},u.display),el('div',{class:'dim'},`T${u.tech} · ${u.metal} M`))));
+  });
+  $('count').textContent=`${list.length} units`+(list.length>300?' (showing first 300; refine search)':'');
+}
+function renderTools(){
+  const c=$('toollist');c.innerHTML='';
+  if(!window.TOOL_INDEX)c.append(el('div',{class:'dim warn'},'tool_editor/tool_index.js not found: run python tool_index.py'));
+  IDX.tools.forEach(t=>{
+    const us=(t.units||[]).map(u=>(BY[u.n]||{}).display||u.n).join(', ');
+    c.append(el('div',{class:'tcard'+(t.name===st.name?' cur':''),title:'Load this tool',onclick:()=>{if(st.units.length&&st.name!==t.name&&!confirm('Load '+t.name+'? The current tool is autosaved only in this browser.'))return;push();st=fromLuaTool(t,t.name);fix();syncMeta();render()}},
+      el('b',{},t.name),el('div',{class:'dim'},(t.targets||[]).join(' · ')+(us?' — '+us:'')),el('div',{},t.error?('ERROR: '+t.error):(t.desc||''))));
+  });
+  $('count').textContent=`${IDX.tools.length} tools in tools/ (from tool_index.js)`;
+}
+function tab(n){curTab=n;$('tUnits').className=n==='units'?'on':'';$('tTools').className=n==='tools'?'on':'';
+  $('filters').style.display=n==='units'?'flex':'none';$('cards').style.display=n==='units'?'grid':'none';$('toollist').style.display=n==='tools'?'flex':'none';renderCards()}
+
+/* ---- comp model (as stance_editor.html) ---- */
+function push(){hist.push(JSON.stringify(st));if(hist.length>100)hist.shift();fut=[]}
+function undo(){if(!hist.length)return;fut.push(JSON.stringify(st));st=JSON.parse(hist.pop());syncMeta();render()}
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(st));st=JSON.parse(fut.pop());syncMeta();render()}
+function addUnit(n){
+  if(st.units.some(x=>x.n===n))return;
+  push();const k=st.units.length;
+  st.units.push({n,pct:0,locked:false,note:'',beh:'',ov:'',max:''});
+  const share=100/st.units.length;
+  const lock=st.units.filter((x,j)=>j!==k&&x.locked).reduce((s,x)=>s+x.pct,0);
+  const unl=st.units.filter((x,j)=>j!==k&&!x.locked),cur=unl.reduce((s,x)=>s+x.pct,0);
+  unl.forEach(x=>x.pct*=(100-share-lock)/Math.max(1e-9,cur||1));
+  st.units[k].pct=share;fix();render();
+}
+function fix(){
+  const U=st.units;if(!U.length)return;
+  let lock=U.filter(u=>u.locked).reduce((s,u)=>s+u.pct,0),unl=U.filter(u=>!u.locked);
+  if(lock>100){const f=100/lock;U.filter(u=>u.locked).forEach(u=>u.pct*=f);lock=100}
+  const cur=unl.reduce((s,u)=>s+u.pct,0),want=100-lock;
+  if(!unl.length)return;
+  if(cur<=1e-9)unl.forEach(u=>u.pct=want/unl.length);else unl.forEach(u=>u.pct*=want/cur);
+}
+function setPct(i,p){
+  const U=st.units;p=Math.max(0,Math.min(100,+p||0));
+  const others=U.filter((u,j)=>j!==i&&!u.locked);
+  const lock=U.filter((u,j)=>j!==i&&u.locked).reduce((s,u)=>s+u.pct,0);
+  if(!others.length){U[i].pct=100-lock;return}
+  p=Math.min(p,100-lock);U[i].pct=p;
+  const cur=others.reduce((s,u)=>s+u.pct,0),want=100-lock-p;
+  if(cur<=1e-9)others.forEach(u=>u.pct=want/others.length);else others.forEach(u=>u.pct*=want/cur);
+}
+function normalizeAll(){if(!st.units.length)return;push();st.units.forEach(u=>{u.locked=false;u.pct=100/st.units.length});render()}
+// unit counts a budget buys (tool_loader.Comp / the arena's rounding)
+function countAt(x,budget){const u=BY[x.n];if(!u||!(budget>0))return null;let n=Math.floor(budget*x.pct/100/Math.max(1,val(u))+0.5);if(x.max)n=Math.min(n,+x.max);return n}
+const bmin=()=>st.budget.min===''?0:+st.budget.min, bmax=()=>st.budget.max===''?null:+st.budget.max;
+function atTxt(x){const a=countAt(x,bmin()),b=bmax()!=null?countAt(x,bmax()):null;return (a==null?'-':a)+' / '+(b==null?'-':b)}
+
+function behDesc(s){return parseBeh(s).map(n=>IDX.behaviors[n]!==undefined?`${n}: ${IDX.behaviors[n]}`:`${n}: UNKNOWN behaviour`).join('\n')}
+function render(){
+  renderCards();
+  const rows=$('rows');rows.innerHTML='';
+  $('empty').style.display=st.units.length?'none':'block';
+  $('bar').innerHTML='';
+  st.units.forEach((x,i)=>{
+    const u=BY[x.n]||{display:x.n,name:x.n,metal:0,energy:0,tech:1,faction:x.n.slice(0,3)};
+    const color=COLORS[i%COLORS.length];
+    $('bar').append(el('div',{style:`width:${x.pct}%;background:${color}`,title:`${u.display} ${x.pct.toFixed(1)}%`}));
+    const rng=el('input',{type:'range',min:0,max:100,step:0.5,value:x.pct});
+    const num=el('input',{type:'number',min:0,max:100,step:0.5,value:x.pct.toFixed(1)});
+    rng.onpointerdown=()=>push();
+    rng.oninput=()=>{setPct(i,rng.value);refreshShares()};
+    num.onchange=()=>{push();setPct(i,num.value);render()};
+    const lock=el('button',{class:x.locked?'on':'',title:'Lock this share',onclick:()=>{push();x.locked=!x.locked;render()}},x.locked?'Locked':'Lock');
+    const del=el('button',{class:'danger',onclick:()=>{push();st.units.splice(i,1);fix();render()}},'Remove');
+    const note=el('input',{type:'text',placeholder:'Note for this unit (optional)',value:x.note||''});
+    note.onchange=()=>{push();x.note=note.value;save()};
+    const bd=el('div',{class:'dim',style:'white-space:pre-wrap'},behDesc(x.beh));
+    const beh=el('input',{type:'text',list:'dlBeh',placeholder:'Behaviours, in order (e.g. range_kite) - bar_framework/behaviors',value:x.beh||''});
+    beh.onchange=()=>{push();x.beh=beh.value;bd.textContent=behDesc(x.beh);save()};
+    const ov=el('input',{type:'text',placeholder:'Behaviour tunables (e.g. bomber_run.min=6, kite.step=400)',value:x.ov||''});
+    ov.onchange=()=>{push();x.ov=ov.value;save()};
+    const maxIn=el('input',{type:'number',min:1,step:1,placeholder:'max units (none)',title:'max: no more of this unit in the tool, whatever the budget',value:x.max||'',style:'width:150px'});
+    maxIn.onchange=()=>{push();x.max=maxIn.value===''?'':Math.max(1,Math.round(+maxIn.value));render()};
+    const row=el('div',{class:'row',style:`border-left:4px solid ${color}`},
+      el('img',{src:'stance_editor/pics/'+u.name+'.png',onerror:function(){this.style.visibility='hidden'}}),
+      el('div',{class:'nm'},el('b',{},u.display),el('span',{class:'dim'},`${u.name} · T${u.tech}`)),
+      el('div',{},`${u.metal} M`,el('br'),el('span',{class:'dim'},`value ${val(u).toFixed(0)}`)),
+      el('div',{},rng,num),
+      el('div',{class:'ratio',title:'units at the min / max budget'},atTxt(x)),
+      el('div',{},lock,del),
+      el('div',{class:'note'},note,beh,bd,ov,maxIn));
+    row._rng=rng;row._num=num;row._ratio=row.querySelector('.ratio');
+    rows.append(row);
+  });
+  renderMeta();summary();save();
+  $('bUndo').disabled=!hist.length;$('bRedo').disabled=!fut.length;
+}
+function refreshShares(){
+  [...$('rows').children].forEach((row,i)=>{row._rng.value=st.units[i].pct;row._num.value=st.units[i].pct.toFixed(1);row._ratio.textContent=atTxt(st.units[i])});
+  [...$('bar').children].forEach((d,i)=>d.style.width=st.units[i].pct+'%');
+  summary();save();
+}
+
+/* ---- right panel: targets, budget, pros / cons, good / bad vs ---- */
+function renderMeta(){
+  const tg=$('targets');tg.innerHTML='';
+  (IDX.targets||[]).forEach(k=>{const cb=el('input',{type:'checkbox'});cb.checked=st.targets.includes(k);
+    cb.onchange=()=>{push();st.targets=cb.checked?[...st.targets,k]:st.targets.filter(x=>x!==k);save()};
+    tg.append(el('label',{title:TARGET_DESC[k]||''},cb,k))});
+  ['pros','cons'].forEach(side=>{const c=$(side);c.innerHTML='';
+    st[side].forEach((s,i)=>{const inp=el('input',{type:'text',value:s,placeholder:side==='pros'?'a strength':'a weakness'});
+      inp.onchange=()=>{push();st[side][i]=inp.value;save()};
+      c.append(el('div',{class:'li'},inp,el('button',{class:'sm danger',title:'Remove',onclick:()=>{push();st[side].splice(i,1);render()}},'x')))})});
+  ['good_vs','bad_vs'].forEach(side=>{const c=$(side);c.innerHTML='';
+    st[side].forEach((r,i)=>{
+      const kind=el('select',{},...['tool','tag','unit'].map(k=>el('option',{value:k,...(k===r.kind?{selected:'selected'}:{})},k)));
+      const nm=el('input',{type:'text',list:'dl'+{tool:'Tool',tag:'Tag',unit:'Unit'}[r.kind],value:r.name||'',placeholder:r.kind==='unit'?'unit name, e.g. corllt':r.kind==='tag'?'e.g. no_aa':'tool name'});
+      kind.onchange=()=>{push();r.kind=kind.value;r.name='';render()};
+      nm.onchange=()=>{push();r.name=nm.value.trim().split(' ')[0];render()};
+      const note=el('input',{type:'text',value:r.note||'',placeholder:'why (optional)'});
+      note.onchange=()=>{push();r.note=note.value;save()};
+      const ok=refExists(r);
+      c.append(el('div',{class:'ref'},kind,nm,el('button',{class:'sm danger',title:'Remove',onclick:()=>{push();st[side].splice(i,1);render()}},'x'),
+        el('div',{class:'rn'},note,badge(side,r)),
+        el('div',{class:'dim',style:'grid-column:1/-1'+(ok?'':';color:var(--amber)')},refInfo(r,ok))))})});
+  renderMeasured();
+  const nb=[];if(bmax()!=null&&bmin()>bmax())nb.push('min is above max');
+  const tot=st.units.reduce((s,x)=>s+(BY[x.n]?countAt(x,bmin()):0),0);
+  if(st.units.length&&bmin()>0&&tot===0)nb.push('the min budget buys no unit');
+  $('bNote').textContent=nb.join('; ');$('bNote').className=nb.length?'warn':'dim';
+}
+function refExists(r){if(!r.name)return false;if(r.kind==='tool')return IDX.tools.some(t=>t.name===r.name);if(r.kind==='tag')return !!IDX.tags[r.name];return !!BY[r.name]}
+function refInfo(r,ok){
+  if(!r.name)return 'pick a '+r.kind;
+  if(!ok)return r.kind==='tool'?'no tool of that name in tools/ (yet)':r.kind==='tag'?'not in tools/tags.lua':'unknown unit';
+  if(r.kind==='tag'){const t=IDX.tags[r.name];return t.desc+(t.arena?'':' (no arena set-up: cannot be tested)')}
+  if(r.kind==='unit'){const u=BY[r.name];return `${u.display} (${FAC[u.faction]} T${u.tech}, ${u.metal} M)`}
+  const t=IDX.tools.find(t=>t.name===r.name);return t.desc||''}
+function mKey(r){return `${st.name}|${r.kind}:${r.name}`}
+function verdict(side,m){if(!m||m.n<IDX.min_fights)return 'unclear';const g=m.y>IDX.margin,b=m.y<-IDX.margin;
+  if(side==='good_vs')return g?'confirmed':b?'contradicted':'unclear';return b?'confirmed':g?'contradicted':'unclear'}
+function badge(side,r){const m=IDX.measured[mKey(r)];
+  if(!m)return el('span',{class:'badge b-none',title:'no arena fights yet: python combat_arena.py run --set counters'},'not tested');
+  const v=verdict(side,m);
+  return el('span',{class:'badge b-'+v,title:`mean y ${m.y.toFixed(2)} (median ${m.y_med.toFixed(2)}), value traded x${m.traded}, ${m.n} fights, ~${m.secs}s each`},`${v} · y ${m.y>=0?'+':''}${m.y.toFixed(2)} · n ${m.n}`)}
+function renderMeasured(){
+  const c=$('meas');c.innerHTML='';
+  const rows=IDX.tools.filter(t=>IDX.measured[`${st.name}|tool:${t.name}`]).map(t=>[t.name,IDX.measured[`${st.name}|tool:${t.name}`]]);
+  if(!rows.length){c.textContent=st.name?'No arena fights for this tool yet (python combat_arena.py run --set tools --tools '+st.name+').':'Name the tool first.';return}
+  rows.sort((a,b)=>b[1].y-a[1].y);
+  c.append(el('table',{class:'mx'},el('tr',{},el('th',{},'vs'),el('th',{},'y'),el('th',{},'traded'),el('th',{},'n')),
+    ...rows.map(([n,m])=>el('tr',{},el('td',{style:'text-align:left'},n),el('td',{style:'background:'+yColor(m.y)},(m.y>=0?'+':'')+m.y.toFixed(2)),el('td',{},'x'+m.traded),el('td',{},m.n)))));
+}
+function yColor(y){const a=Math.min(1,Math.abs(y));return y>=0?`rgba(56,139,253,${0.15+0.6*a})`:`rgba(248,81,73,${0.15+0.6*a})`}
+function addLine(side){push();st[side].push('');render();const c=$(side).lastChild;if(c)c.querySelector('input').focus()}
+function addRef(side){push();st[side].push({kind:'tag',name:'',note:''});render()}
+function summary(){
+  const U=st.units;if(!U.length){$('sum').textContent='No units yet.';return}
+  const avg=U.reduce((s,x)=>s+(BY[x.n]?x.pct/100*val(BY[x.n]):0),0);
+  const air=U.reduce((s,x)=>s+(BY[x.n]&&BY[x.n].air?x.pct:0),0);
+  const fast=U.reduce((s,x)=>s+(BY[x.n]&&BY[x.n].speed>=100?x.pct:0),0);
+  const hitsAir=U.reduce((s,x)=>s+(BY[x.n]&&BY[x.n].hitsAir?x.pct:0),0);
+  const slow=Math.min(...U.map(x=>BY[x.n]?BY[x.n].speed:999));
+  const tech=Math.max(...U.map(x=>BY[x.n]?BY[x.n].tech:1));
+  $('sum').innerHTML=`${U.length} unit types, tech T${tech}<br>Spend-weighted unit value: ${avg.toFixed(0)}<br>Air: ${air.toFixed(0)}% of spend · fast (speed 100+): ${fast.toFixed(0)}%<br>Can hit air: ${hitsAir.toFixed(0)}% · slowest unit: ${slow}`;
+}
+function showMatrix(){
+  const names=IDX.tools.filter(t=>!t.error).map(t=>t.name);
+  const any=Object.keys(IDX.measured).some(k=>k.includes('|tool:'));
+  const box=$('mx');box.innerHTML='';
+  if(!any){box.append(el('p',{class:'dim'},'No tool-vs-tool fights yet: python combat_arena.py run --set tools, then python tool_index.py.'))}
+  else box.append(el('table',{class:'mx'},el('tr',{},el('th',{},''),...names.map(n=>el('th',{},n))),
+    ...names.map(a=>el('tr',{},el('th',{class:'rh'},a),...names.map(b=>{const m=IDX.measured[`${a}|tool:${b}`];
+      return m?el('td',{style:'background:'+yColor(m.y),title:`${a} vs ${b}: mean y ${m.y.toFixed(2)}, traded x${m.traded}, ${m.n} fights`},`${m.y>=0?'+':''}${m.y.toFixed(2)} (${m.n})`):el('td',{class:'dim'},'-')})))));
+  showM('matrix');
+}
+
+/* ---- meta, persistence, Lua ---- */
+function syncMeta(){$('sName').value=st.name;$('sDesc').value=st.desc;$('sControl').value=st.control;$('bMin').value=st.budget.min;$('bMax').value=st.budget.max}
+$('sName').addEventListener('input',()=>{st.name=$('sName').value.trim();save()});
+$('sName').addEventListener('change',()=>render());
+$('sDesc').addEventListener('input',()=>{st.desc=$('sDesc').value;save()});
+$('sControl').addEventListener('input',()=>{st.control=$('sControl').value;save()});
+['bMin','bMax'].forEach(id=>$(id).addEventListener('change',()=>{push();st.budget[id==='bMin'?'min':'max']=$(id).value===''?'':Math.max(0,+$(id).value);render()}));
+function save(){try{localStorage.setItem('toolEditor',JSON.stringify(st));$('status').textContent=(st.name||'unnamed')+' · autosaved'}catch(e){}}
+function newTool(){if(st.units.length&&!confirm('Discard the current tool?'))return;push();st=blank();syncMeta();render()}
+function dl(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
+const slug=()=>(st.name||'tool').trim().replace(/[^A-Za-z0-9_-]+/g,'_');
+const parseBeh=s=>(s||'').split(',').map(t=>t.trim()).filter(Boolean);
+function parseOv(s){const o={};(s||'').split(',').forEach(p=>{const m=p.trim().match(/^(\w+)\.(\w+)\s*=\s*(.+)$/);if(!m)return;
+  let v=m[3].trim();v=v==='true'?true:v==='false'?false:(isNaN(+v)?v.replace(/^["']|["']$/g,''):+v);(o[m[1]]=o[m[1]]||{})[m[2]]=v});return o}
+const refStr=r=>`${r.kind}:${r.name}`;
+function toJson(){return JSON.stringify({name:st.name,desc:st.desc,control:st.control,targets:st.targets,budget:st.budget,pros:st.pros,cons:st.cons,
+  good_vs:st.good_vs.map(r=>({ref:refStr(r),note:r.note||''})),bad_vs:st.bad_vs.map(r=>({ref:refStr(r),note:r.note||''})),
+  units:st.units.map(x=>({n:x.n,share:+(x.pct/100).toFixed(4),locked:!!x.locked,note:x.note||'',beh:x.beh||'',ov:x.ov||'',max:x.max||undefined}))},null,2)}
+function saveJson(){dl(slug()+'.json',toJson(),'application/json')}
+function loadFile(){$('fileIn').click()}
+const ovStr=c=>Object.entries(c||{}).map(([b,o])=>Object.entries(o||{}).map(([k,v])=>b+'.'+k+'='+v).join(', ')).filter(Boolean).join(', ');
+function refObj(r){const s=typeof r==='string'?r:(r&&r.ref)||'';const i=s.indexOf(':');
+  return i<0?{kind:'unit',name:s,note:(r&&r.note)||''}:{kind:s.slice(0,i),name:s.slice(i+1),note:(r&&r.note)||''}}
+function fromLuaTool(M,fallback){ // a tools/*.lua table (or a tool_index.js entry)
+  const arr=v=>Array.isArray(v)?v:(v&&typeof v==='object'?Object.values(v):[]);
+  return {name:M.name||fallback||'',desc:M.desc||'',control:M.control||'',targets:arr(M.targets),
+    budget:{min:(M.budget&&M.budget.min!=null)?M.budget.min:'',max:(M.budget&&M.budget.max!=null)?M.budget.max:''},
+    pros:arr(M.pros),cons:arr(M.cons),good_vs:arr(M.good_vs).map(refObj),bad_vs:arr(M.bad_vs).map(refObj),
+    units:arr(M.units).map(u=>({n:u.n,pct:(u.share||0)*100,locked:false,note:u.note||'',beh:arr(u.behaviors).join(', '),ov:ovStr(u.cfg),max:u.max||''}))}}
+function fromObj(j){return {...fromLuaTool({...j,units:[]},j.name),
+  units:(j.units||[]).map(u=>({n:u.n,pct:(u.share||0)*100,locked:!!u.locked,note:u.note||'',beh:u.beh||'',ov:u.ov||'',max:u.max||''}))}}
+$('fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
+  try{
+    const isLua=/\.lua$/i.test(f.name);
+    const next=isLua?fromLuaTool(LuaTable.parseStanceLua(t),f.name.replace(/\.lua$/i,'')):fromObj(JSON.parse(t));
+    const miss=next.units.filter(u=>!BY[u.n]).map(u=>u.n);if(miss.length)alert('Units not in units.json (kept, shown blank): '+miss.join(', '));
+    push();st=next;fix();syncMeta();render()}catch(err){alert('Could not read that file: '+err.message)}
+  e.target.value=''})};
+const luaKey=k=>/^[A-Za-z_]\w*$/.test(k)?k:'['+JSON.stringify(k)+']';
+const luaAny=v=>v===null||v===undefined?'nil':typeof v==='string'?JSON.stringify(v):typeof v==='object'?(Array.isArray(v)?'{ '+v.map(luaAny).join(', ')+' }':'{ '+Object.entries(v).map(([k,x])=>luaKey(k)+' = '+luaAny(x)).join(', ')+' }'):String(v);
+const lq=s=>{s=s||'';let d='=';while(s.includes(']'+d+']'))d+='=';return '['+d+'['+s+']'+d+']'};
+function toLua(){
+  const L=['-- Generated by tool_editor.html.  A tool = units + behaviours + notes; format: tools/README.md.','local M = {}',
+    'M.name = '+JSON.stringify(st.name||slug()),'M.desc = '+lq(st.desc),'M.control = '+lq(st.control),
+    'M.targets = '+luaAny(st.targets)];
+  const b={};if(st.budget.min!=='')b.min=+st.budget.min;if(st.budget.max!=='')b.max=+st.budget.max;L.push('M.budget = '+luaAny(b));
+  ['pros','cons'].forEach(side=>{L.push(`M.${side} = {`);st[side].filter(s=>s.trim()).forEach(s=>L.push('    '+lq(s)+','));L.push('}')});
+  ['good_vs','bad_vs'].forEach(side=>{L.push(`M.${side} = {`);st[side].filter(r=>r.name).forEach(r=>L.push(`    { ref = ${JSON.stringify(refStr(r))}, note = ${lq(r.note)} },`));L.push('}')});
+  L.push('M.units = {');
+  st.units.forEach(x=>{const u=BY[x.n];const bh=parseBeh(x.beh),o=parseOv(x.ov);
+    L.push(`    { n = ${JSON.stringify(x.n)}, share = ${(x.pct/100).toFixed(4)}, cost = ${u?val(u).toFixed(1):0}, note = ${lq(x.note)}`+
+      (x.max?`, max = ${x.max}`:'')+(bh.length?', behaviors = '+luaAny(bh):'')+(Object.keys(o).length?', cfg = '+luaAny(o):'')+' },')});
+  L.push('}','return M','');
+  return L.join('\n')}
+function exportLua(){if(!st.name){alert('Name the tool first (it is the file name).');return}dl(slug()+'.lua',toLua(),'text/plain')}
+
+/* ---- init ---- */
+function showM(n){$('m-'+n).classList.remove('hidden')}function hideM(n){$('m-'+n).classList.add('hidden')}
+$('q').addEventListener('input',renderCards);
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}
+  if(e.ctrlKey&&e.key==='y'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();redo()}});
+function initFilters(){
+  pills('pF',Object.entries(FAC),flt.F,renderCards);
+  pills('pT',[[1,'T1'],[2,'T2'],[3,'T3']],flt.T,renderCards);
+  pills('pK',Object.keys(KIND).map(k=>[k,k]),flt.K,renderCards);
+  pills('pR',Object.keys(ROLE).map(k=>[k,k]),flt.R,renderCards);
+}
+function fillLists(){
+  const fill=(id,items)=>{const d=$(id);d.innerHTML='';items.forEach(([v,l])=>d.append(el('option',{value:v},l)))};
+  fill('dlBeh',Object.entries(IDX.behaviors).map(([n,d])=>[n,d]));
+  fill('dlTool',IDX.tools.map(t=>[t.name,t.desc||'']));
+  fill('dlTag',Object.entries(IDX.tags).map(([n,t])=>[n,t.desc]));
+  fill('dlUnit',UNITS.filter(u=>!u.commander).map(u=>[u.name,`${u.display} (${FAC[u.faction]} T${u.tech})`]));
+}
+async function init(){
+  try{const r=await fetch('stance_editor/units.json');UNITS=await r.json()}
+  catch(e){ // file:// blocks fetch in some browsers: fall back to a picker
+    $('cards').append(el('div',{class:'dim',style:'padding:10px'},'Could not load stance_editor/units.json from disk. Pick it: ',
+      el('input',{type:'file',accept:'.json',onchange:ev=>ev.target.files[0].text().then(t=>{UNITS=JSON.parse(t);start()})})));
+    return}
+  start();
+}
+function start(){
+  BY={};UNITS.forEach(u=>BY[u.name]=u);
+  try{const s=localStorage.getItem('toolEditor');if(s){const j=JSON.parse(s);if(j&&j.units)st=Object.assign(blank(),j)}}catch(e){}
+  initFilters();fillLists();syncMeta();render();
+}
+init();
+</script>
+</body>
+</html>

@@ -26,6 +26,7 @@ function M.Install(X)
     local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
     local UQ = VFS.Include("LuaUI/Widgets/bar_framework/unit_query.lua")
     local LAYOUT = VFS.Include("LuaUI/Widgets/bar_framework/line_transition/nano_cols/layout.lua")
+    local LU = VFS.Include("LuaUI/Widgets/bar_framework/lab_util.lua")
     local LINE_BOX = X.LINE_BOX
     local OrderT2Spread, T2Shortfall, FreeT2, ConHold, LiftAirConCap = X.OrderT2Spread, X.T2Shortfall, X.FreeT2, X.ConHold, X.LiftAirConCap
     local NcNanos, NcNanoFinished, NcNanoDestroyed = X.NcNanos, X.NcNanoFinished, X.NcNanoDestroyed     -- nano_cols/nanos
@@ -94,10 +95,40 @@ function M.Install(X)
     -- (T1 mexes pay back in ~20 s, a moho in ~90 s: T1 first while there is room), then one more per NC_T2_LAB_STEP of income
     -- The count is in LABS (a lab block holds 2, layout SPEC.lab; user 2026-10-31).  NC_T2_LAB_AIR_EXTRA: while WG.MetalBot.raidAir.active (enemy
     -- air-to-ground units near a raid group, click_army AirPressure) that many more, and the first from NC_T2_LAB_AIR_INCOME_FRAC of the income;
-    -- NC_T2_LAB_FLOAT_S: one more while the metal bank holds more than that many seconds of income (a planned lab is never taken back)
+    -- NC_T2_LAB_FLOAT_S: one more while the metal bank holds more than that many seconds of income (a planned lab is never taken back).
+    -- NC_T2_LAB_NEED (2026-11-22, KPF 27; user: "it should be based on utilization ... remove the max"): the first T2 air lab at NC_T2_LAB_INCOME
+    -- (or the unit budget filled to NC_T2_LAB_CAP_FRAC), then one more only when EVERY finished block lab runs at >= NC_T2_LAB_UTIL of its
+    -- possible output (bar_framework/lab_util.lua: lab + assisting BP vs the unit's build time / 2.5 s, averaged over ~60 s, each lab sampled
+    -- for at least NC_T2_LAB_UTIL_AGE_S).  A lab rolls out one unit at a time, so a second lab adds output only once the first is busy and fed;
+    -- more air need means more fighters out of the labs we have, not more labs.  One lab at a time (a planned lab must stand first); no cap.
+    -- (Game 2026-11-22 under the old rule: 459 of enemy air turned on +2 labs and 3 went up at 9:00-10:30 on ~600 m/s; each made a few units.)
     local function LabsWanted(T, nc, res)
         local K = T.CFG
         local mi = Income(res)
+        if K.NC_T2_LAB_NEED then
+            local byCap = nc.ecoUnits >= (K.NC_T2_LAB_CAP_FRAC or 2) * Budget(T)
+            if nc.labsPlanned == 0 then return (mi >= K.NC_T2_LAB_INCOME or byCap) and 1 or 0 end
+            if (nc.labsDone or 0) < nc.labsPlanned then return nc.labsPlanned end        -- the last planned lab is not up yet
+            local frame, n = T.frame or 0, 0
+            for id in pairs(nc.labIDs or {}) do
+                -- the lab held for T2 cons (NC_CON_LAB) does not count: it makes cons, not fighters (air_demand stress 2026-11-22: the block's only
+                -- lab was the con lab, made no fighter for 6 min under forced air demand, and its low use kept the gate shut)
+                if Spring.GetUnitDefID(id) and not (nc.conLabHeld and id == nc.conLab) then
+                    n = n + 1
+                    local u = nc.lu and nc.lu.Util(id)
+                    if not u or nc.lu.Age(id, frame) < (K.NC_T2_LAB_UTIL_AGE_S or 60) * 30 or u < (K.NC_T2_LAB_UTIL or 0.5) then
+                        return nc.labsPlanned
+                    end
+                end
+            end
+            if n == 0 then
+                -- no lab free for fighters: one more only while the labs are short of fighters (lab_rules publishes mb.fighters)
+                local fw = T.WG and T.WG.MetalBot and T.WG.MetalBot.fighters
+                if fw and frame - (fw.frame or -1e9) <= 300 and (fw.have or 0) < (fw.want or 0) then return nc.labsPlanned + 1 end
+                return nc.labsPlanned
+            end
+            return nc.labsPlanned + 1
+        end
         local ra = T.WG and T.WG.MetalBot and T.WG.MetalBot.raidAir
         local air = (K.NC_T2_LAB_AIR_EXTRA or 0) > 0 and ra ~= nil and ra.active == true
         local first = K.NC_T2_LAB_INCOME * (air and (K.NC_T2_LAB_AIR_INCOME_FRAC or 1) or 1)
@@ -286,8 +317,64 @@ function M.Install(X)
     local function Echo(T, fmt, ...) Spring.Echo(string.format("[NC] %s " .. fmt, Clock(T.frame), ...)) end
     local function FrontName(f) return string.format("%s %d%s", f.kind, f.col, f.dir > 0 and "+" or "-") end
 
+    -- NC_LAB_FEED (2026-11-22, KPF 27; user: "Instead of adding labs when more air is needed add nanos around the lab ... increase the fill in the
+    -- N cols around the air lab blocks"): the block labs that are building something.  util = lab_util's 60 s average (nil before a sample).
+    -- Only while more fighters are really wanted: the labs are short of fighters (mb.fighters, lab_rules) AND enemy air is known (intel.airValue,
+    -- or enemy air near a raid group).  eco_sim 2026-11-22, 4 seeds: feeding all the time cost ~10% income at 16-20 min (20:00 4564 vs 5238 off).
+    function X.NcAirDemand(T)
+        local mb = T.WG and T.WG.MetalBot
+        if not mb then return false end
+        local fw = mb.fighters
+        local short = fw ~= nil and (fw.have or 0) < (fw.want or 0)
+        local air = ((mb.intel and mb.intel.airValue) or 0) > 0 or (mb.raidAir ~= nil and mb.raidAir.active == true)
+        return short and air
+    end
+    function X.NcBusyLabs(T, nc)
+        local out = {}
+        if not X.NcAirDemand(T) then return out end
+        for id, lab in pairs(nc.labIDs or {}) do
+            if Spring.GetUnitDefID(id) and Spring.GetUnitIsBuilding(id) then
+                out[#out + 1] = { id = id, x = lab.x, z = lab.z, util = nc.lu and nc.lu.Util(id) }
+            end
+        end
+        return out
+    end
+    -- a skipped (pattern "0") row of this nano front within R of a busy block lab that is under UTIL: filled first, also in T1
+    local function LabFill(T, nc, f)
+        local LF = T.CFG.NC_LAB_FEED
+        if not LF or #f.skipped == 0 or not X.NcAirDemand(T) then return nil end
+        local labs = X.NcBusyLabs(T, nc)
+        -- lab blocks planned or being built count as unfed labs too: the nanos stand when the lab is finished (game 2026-11-22: the fill
+        -- waited for a busy lab and started 1.5 min after it was working, fed 0.08-0.16)
+        for _, b in pairs(nc.blocks) do
+            if b.kind == "lab" and b.state ~= "final" then
+                local x, z = nc.L.World(nc.L.RowA(b.r), nc.L.BC0(b.j) + LAYOUT.BW / 2)
+                local standing = false
+                for _, lab in pairs(nc.labIDs or {}) do if (lab.x - x) ^ 2 + (lab.z - z) ^ 2 < 300 ^ 2 then standing = true; break end end
+                if not standing then labs[#labs + 1] = { x = x, z = z, util = 0 } end
+            end
+        end
+        if #labs == 0 then return nil end
+        local R2 = (LF.R or 400) ^ 2
+        for k, q in ipairs(f.skipped) do
+            local it = nc.L.NanoItems(f.col, q)[2]
+            for _, lab in ipairs(labs) do
+                if (lab.util or 0) < (LF.UTIL or 0.9) and (it.x - lab.x) ^ 2 + (it.z - lab.z) ^ 2 <= R2 then return q, k end
+            end
+        end
+        return nil
+    end
+
     local function StartNano(T, nc, f, conID)
         local q, fill = table.remove(f.redo, 1), false          -- a row whose builder died first, then the next forward row, then a T2 fill
+        if not q and BudgetOK(T, nc, 3) then                   -- NC_LAB_FEED: a skipped row beside a busy, under-fed lab first
+            local lq, lk = LabFill(T, nc, f)
+            if lq then
+                q, fill = lq, true
+                table.remove(f.skipped, lk)
+                Echo(T, "%s: nano row %d filled to feed a T2 air lab", FrontName(f), q)
+            end
+        end
         if not q and BudgetOK(T, nc, 3) then
             q = NanoForward(T, nc, f)
             if q then f.step = f.step + 1 end
@@ -778,6 +865,18 @@ function M.Install(X)
             Echo(T, "T2 started: no more wind blocks, energy gaps where the projection wants energy")
         end
         if frame % 60 == 0 then nc.ecoUnits, nc.added = CountEcoUnits(T), 0 end
+        if K.NC_T2_LAB_NEED and frame % 30 == 0 and nc.labIDs and next(nc.labIDs) then      -- lab utilization (NC_T2_LAB_NEED's gate)
+            nc.lu = nc.lu or LU.New{ teamID = T.teamID, TARGET_S = K.NC_T2_LAB_TARGET_S }
+            local ids = {}
+            for id in pairs(nc.labIDs) do ids[#ids + 1] = id end
+            table.sort(ids)
+            nc.lu.Sample(frame, ids)
+            if frame % 1800 == 0 then
+                local parts = {}
+                for _, id in ipairs(ids) do parts[#parts + 1] = string.format("%d:%.2f (busy %.2f, fed %.2f)", id, nc.lu.Util(id) or 0, nc.lu.Busy(id) or 0, nc.lu.Fed(id) or 0) end
+                Echo(T, "T2 air lab utilization %s (next lab at %.2f on every lab; %d planned)", table.concat(parts, " "), K.NC_T2_LAB_UTIL or 0.5, nc.labsPlanned)
+            end
+        end
         X.UpdateNcHelpers(T, frame)
         X.NcFerryUpdate(T, nc, frame)
         if X.NcLeapUpdate then X.NcLeapUpdate(T, nc, frame, res) end
@@ -864,6 +963,7 @@ function M.Install(X)
             if c >= 0 and c <= nc.L.width then
                 nc.labIDs = nc.labIDs or {}
                 nc.labIDs[unitID] = { x = x, z = z }
+                nc.labsDone = (nc.labsDone or 0) + 1         -- (NC_T2_LAB_NEED: labs finished, ever)
             end
         end
         X.NcFerryUnitFinished(T, nc, unitID, defID)

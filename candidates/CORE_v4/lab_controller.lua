@@ -19,15 +19,18 @@ local LAB = VFS.Include("LuaUI/Widgets/bar_framework/lab_rules.lua")
 LAB.Install(widget, WG, {
     REZ_START_FRAME = 8 * 60 * 30,    -- rez floor (user 2026-10-25): the line's T1 bot lab (REZ_LAB) makes rez bots from 8:00 ...
     REZ_BASE = 4, REZ_MAX = 100,      -- ... keeping at least 4 alive (more with the army).  2026-10-25 eco_sim (6 seeds): 3:00 / 8 cost 13% income at 10:00
+    TICK_PHASE = 41,                  -- 2026-11-22 (KPF 20): the lab tick runs 41 frames after frame % 60 == 0, off the unit / macro planning frames
+    REZ_FLOOR_PAYS = 2,               -- 2026-11-22 (KPF 16): a floor rez bot only while there is 2x its cost of wreck metal to reclaim per bot
     -- user 2026-10-31: above the floor, rez bots follow the work (rez_broker Demand: wreck metal + missing army hp), up to 100, at most one per 8 m/s
     -- of income, from the starter bot lab too (between its cons) and before 8:00 when there is reclaim near the base (REZ_DEMAND, REZ_INCOME_PER_BOT)
     AIR_SCOUTS_EARLY = 0,         -- user 2026-10-27: the air lab comes at 5:30, so the first scouts are six GROUND scouts (corfav) from the vehicle plant (unit_controller MECH.FIND_SCOUTS = 6)
     SCOUTS_FIRST = 6,             -- user 2026-10-27: the first six units out of the vehicle plant are ground scouts (inserted at the head of its queue)
-    ARMY_QUEUE_MIN = 2,           -- user 2026-10-27: every army lab keeps at least two units queued (nanos waited for the next order between units)
+    ARMY_QUEUE_MIN = 3,           -- user 2026-10-27: every army lab keeps units queued (nanos waited for the next order between units); 3 deep from 2026-11-22 (user: so it can always start the next unit at once)
     SPINE_CON_FIRST = true,       -- the spine's first ground con goes ahead of the defence picks
     BUDGET_FREE_BANK = 800,       -- a metal bank over 800 lifts the army budget (labs were idle with a 2k bank)
     AA_STANDING = 3, AA_STANDING_FRAME = 5 * 60 * 30,   -- user 2026-10-30: three ground AA at home from 5:00 (all labs were uncovered at 8:00); army groups opt in to AA through unit_controller SUPPORT
     SCOUT_LAB_DEPTH = 2,          -- SCOUT WING: each scout lab keeps two scouts queued while the wing is short (lab_rules "scout-lab")
+    FIGHTER_MAX = 1000,           -- 2026-11-22 (user: "a cap can be detrimental"): the fighter target follows the enemy air (was 40 x the T1 fighter)
     AIR_PRESSURE_FIGHTERS = 6,    -- user 2026-10-31: 6 more fighters while enemy air-to-ground units are near a raid group (mb.raidAir, click_army AirPressure; DEFENCE_BOT's air)
     -- user 2026-11-01 (the "spine API"): support elements are ordered through bar_framework/lab_orders.lua at the high tier (ahead of the stance loop, paused while a raid
     -- group is at the spine) instead of group-support / support-rush; PENDING_FIRST: an "ahead" want is not asked for a pick while its lab's pending gate is shut

@@ -17,6 +17,11 @@
 --   2  the bot's behaviours through behavior_host (one host per team): range_kite for armed ground units, demon_press for Demons;
 --      units no behaviour claims FIGHT as in level 1; plus focus fire (SET_TARGET the lowest-hp enemy in reach, no more units on one
 --      target than kill it in ~2 s).
+--   3  TOOLS (tools/*.lua, `--set tools|counters`): each unit runs the behaviours its side spec names (spec.beh[name] = {behaviors,
+--      cfg}) on a behaviour host of its own cell and team, with a cell-local ctx (NewHost: the calls the behaviours read -- Rank,
+--      ThreatAt, Home, ...); units no behaviour claims FIGHT as in level 1; plus focus fire as in level 2.
+--      The row also carries the scenario's set / tool_a / tool_b / ref / claim, and each side's beh_claims = {behaviour: units it ever
+--      claimed} (0 = the behaviour never acted in the arena).
 --
 -- Rows (JSON after the tag, parsed by combat_arena.py):
 --   [ARD] {"name", "cost", "hp", "speed", "air", "range", "dps_g", "dps_a", "para", "aoe", "vel", "acc", "turn", "mass",
@@ -199,6 +204,19 @@ end
 local function Comp(spec)
     if not spec then return {}, nil end
     if spec.units then return spec.units end
+    if spec.shares then
+        -- a tool side: budget x share / cost of each unit (tool_loader.Comp's rounding)
+        local out, any = {}, false
+        if (spec.budget or 0) <= 0 then return out end
+        for name, share in pairs(spec.shares) do
+            local ud = UnitDefNames[name]
+            if not ud then return nil, "unknown unit " .. name end
+            local n = floor(spec.budget * share / max(1, Info(ud.id).cost) + 0.5)
+            if n >= 1 then out[name] = min(MAX_PER_TYPE, n); any = true end
+        end
+        if not any then return nil, string.format("budget %.0f buys no unit of the tool", spec.budget) end
+        return out
+    end
     local out, of = {}, spec.of or {}
     if #of == 0 or (spec.budget or 0) <= 0 then return out end
     local share = spec.budget / #of
@@ -476,6 +494,134 @@ local function AssignBehaviours(c)
     end
 end
 
+-- level 3: a behaviour host per cell and team, with a ctx built from what is in the cell (the bot's ctx calls, cell-local:
+-- the arena has no enemy_intel, click_army or map model).  Calls a behaviour needs that are not here make it fail (logged [BH]).
+local function Pos(uid) local x, _, z = Spring.GetUnitPosition(uid); return x, z end
+local function NewHost(c, team, side)
+    local foeSide = side == "a" and "b" or "a"
+    local function Foes() return Alive(c, foeSide) end
+    local function ThreatAt(x, z, air)
+        local t = 0
+        for _, r in ipairs(Foes()) do
+            local s = r.s
+            if s.armed and ((air and s.dps_a > 0) or (not air and s.dps_g > 0)) then
+                local ex, ez = Pos(r.uid)
+                local reach = (air and s.range_a or s.range_g) + (s.static and 100 or 300)
+                if ex and (ex - x) ^ 2 + (ez - z) ^ 2 <= reach * reach then t = t + s.cost end
+            end
+        end
+        return t
+    end
+    local function Home() return (side == "a" and c.ax or c.bx), c.cz end
+    local function FoeAt()
+        local x, z = Centroid(Foes())
+        if x then return x, z end
+        return (side == "a" and c.bx or c.ax), c.cz
+    end
+    -- targets as click_army's Rank returns them: {uid, x, z, value, mobile, defID}, best value / (distance + 600) first
+    local function Rank(frame, x, z, k, value, avoid)
+        local out = {}
+        for _, r in ipairs(Foes()) do
+            local ex, ez = Pos(r.uid)
+            if ex and r.uid ~= avoid then
+                local v = (VW and r.s.eco and VW.Value(r.def)) or r.s.cost
+                out[#out + 1] = { uid = r.uid, x = ex, z = ez, value = v, mobile = not r.s.static, defID = r.def,
+                                  eco = r.s.eco, factory = false, score = v / (sqrt((ex - (x or ex)) ^ 2 + (ez - (z or ez)) ^ 2) + 600) }
+            end
+        end
+        table.sort(out, function(p, q) if p.score ~= q.score then return p.score > q.score end return p.uid < q.uid end)
+        while k and #out > k do table.remove(out) end
+        return out
+    end
+    local ctx = {
+        shared = {},
+        EnemiesNear = function(x, z, r) return EnemyList(team, x, z, r) end,
+        Clamp = function(x, z) return Clamp(c, x, z) end,
+        Range = function(def) local s = Info(def); return s and (s.range_g > 0 and s.range_g or s.range) or 0 end,
+        Speed = function(def) local s = Info(def); return s and s.speed or 0 end,
+        Sight = function(def) local s = Info(def); return s and s.sight or 0 end,
+        Axis = function()
+            local hx = Home()
+            local ex = FoeAt()
+            return (ex >= hx) and 1 or -1, 0
+        end,
+        Home = Home,
+        Foe = FoeAt,
+        EnemyBase = FoeAt,
+        Rank = Rank,
+        TopTargets = function(frame, x, z, k, avoid) return Rank(frame, x, z, k, nil, avoid) end,
+        Commander = function() return nil end,
+        ThreatAt = function(frame, x, z) return ThreatAt(x, z, false) end,
+        AirThreatAt = function(frame, x, z) return ThreatAt(x, z, true) end,
+        ArmedValueNear = function(frame, x, z, r, skip)
+            local t = 0
+            for _, e in ipairs(Foes()) do
+                if e.s.armed and e.uid ~= skip then
+                    local ex, ez = Pos(e.uid)
+                    if ex and (ex - x) ^ 2 + (ez - z) ^ 2 <= r * r then t = t + e.s.cost end
+                end
+            end
+            return t
+        end,
+        Cluster = function()
+            local sx, sz, v = 0, 0, 0
+            for _, e in ipairs(Foes()) do
+                if e.s.armed and not e.s.static then
+                    local ex, ez = Pos(e.uid)
+                    if ex then sx, sz, v = sx + ex * e.s.cost, sz + ez * e.s.cost, v + e.s.cost end
+                end
+            end
+            if v <= 0 then return nil end
+            return sx / v, sz / v, v
+        end,
+        TargetsNear = function(x, z, r)
+            local out = {}
+            for _, e in ipairs(EnemyList(team, x, z, r)) do
+                if e.mobile then
+                    local hp, mhp, para = Spring.GetUnitHealth(e.uid)
+                    out[#out + 1] = { id = e.uid, hp = hp or 0, mhp = mhp or 1, para = para or 0, value = e.value }
+                end
+            end
+            return out
+        end,
+        Friends = function()
+            local out = {}
+            for _, r in ipairs(Alive(c, side)) do
+                if r.s.armed and not r.s.static then
+                    local x, z = Pos(r.uid)
+                    if x then out[#out + 1] = { uid = r.uid, x = x, z = z, value = r.s.cost } end
+                end
+            end
+            return out
+        end,
+        BlipsNear = function() return {} end,
+        Alive = function(uid) return Spring.GetUnitDefID(uid) ~= nil and not Spring.GetUnitIsDead(uid) end,
+        Release = function() end,
+        Hunting = function() return false end,
+        Defending = function() return false end,
+        RoleOf = function() return "arena" end,
+        Log = function(frame, fmt, ...) Say("cell %d %s: " .. fmt, c.i, side, ...) end,
+    }
+    return { host = BH.New({}), ctx = ctx }
+end
+
+local function AssignTool(c)
+    c.hosts, c.claimed = {}, { a = {}, b = {} }
+    if not BH then return end
+    for _, side in ipairs({ "a", "b" }) do
+        local beh = (c.sc[side] or {}).beh
+        if beh and next(beh) then
+            local team = SIDE_TEAM[side]
+            local H = NewHost(c, team, side)
+            c.hosts[team] = H
+            for _, r in ipairs(c.units[side]) do
+                local b = beh[r.s.name]
+                if b and b.behaviors and #b.behaviors > 0 and H.host:Assign(r.uid, b.behaviors, b.cfg) then r.beh = b.behaviors[1] end
+            end
+        end
+    end
+end
+
 local function Focus(c, f, list, foes)
     -- foes sorted by hp left; each unit takes the weakest it can hurt in reach, not past the overkill cap
     local fl = {}
@@ -512,10 +658,21 @@ local function Focus(c, f, list, foes)
 end
 
 local function Level2(c, f, aliveA, aliveB, hostTick)
+    local hs = c.hosts or hosts
     if hostTick then
         local acted = {}
-        for team, H in pairs(hosts) do
+        for team, H in pairs(hs) do
             for uid, name in pairs(H.host:Update(f, H.ctx) or {}) do acted[uid] = name end
+        end
+        if c.claimed then
+            for uid, name in pairs(acted) do
+                local side = unitSide[uid]
+                if side then
+                    local t = c.claimed[side][name] or {}
+                    c.claimed[side][name] = t
+                    t[uid] = true
+                end
+            end
         end
         for _, side in ipairs({ "a", "b" }) do
             local x, z = TargetFor(c, side, aliveA, aliveB)
@@ -532,7 +689,7 @@ local function Level2(c, f, aliveA, aliveB, hostTick)
             end
         end
     else
-        for _, H in pairs(hosts) do H.host:Update(f, H.ctx, true) end
+        for _, H in pairs(hs) do H.host:Update(f, H.ctx, true) end
     end
     if f % FOCUS_EVERY == 0 then
         Focus(c, f, aliveA, aliveB)
@@ -545,7 +702,23 @@ local function EndFight(c, f, reason)
     local row = { id = c.sc.id, kind = c.sc.kind, level = c.sc.level, cell = c.i, west = c.sc.west,
                   secs = (f - c.t0) / 30, reason = reason, a = SideSummary(c, "a"), b = SideSummary(c, "b") }
     row.a.dmg_dealt, row.b.dmg_dealt = row.b.dmg_taken, row.a.dmg_taken
+    for _, k in ipairs({ "set", "tool_a", "tool_b", "ref", "claim" }) do row[k] = c.sc[k] end
+    if c.claimed then
+        for _, side in ipairs({ "a", "b" }) do
+            local bc = {}
+            for _, names in pairs((c.sc[side] or {}).beh or {}) do
+                for _, n in ipairs(names.behaviors or {}) do bc[n] = 0 end
+            end
+            for name, set in pairs(c.claimed[side]) do
+                local n = 0
+                for _ in pairs(set) do n = n + 1 end
+                bc[name] = n
+            end
+            row[side].beh_claims = bc
+        end
+    end
     Row(row)
+    c.hosts, c.claimed = nil, nil
     nFights = nFights + 1
     for _, side in ipairs({ "a", "b" }) do
         for _, r in ipairs(c.units[side]) do
@@ -688,6 +861,7 @@ function widget:GameFrame(f)
             if f - c.t0 >= SETTLE_F then
                 Collect(c)
                 if (c.sc.level or 1) == 2 then AssignBehaviours(c) end
+                if (c.sc.level or 1) == 3 then AssignTool(c) end
                 c.state, c.t0 = "fight", f
                 local aliveA, aliveB = Alive(c, "a"), Alive(c, "b")
                 if (c.sc.level or 1) == 1 then Level1(c, f, aliveA, aliveB) end

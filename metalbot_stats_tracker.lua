@@ -40,6 +40,11 @@
 --                   start that can hit ground / air: the local reserve raids meet (7.1)
 --   rez, util_intel units that can resurrect; unarmed mobile radar/jammer units (7)
 --   max_tech        highest tech level among our factories (4)
+-- Lab utilization (eco row, 2026-11-22): per finished lab, util = min(1, (lab BP + BP assisting its build) / (build time of the unit it is
+--   building / floor)), floor 1.5 s for flying units, 2.0 s for ground (measured, lab_sweep), 0 while idle (a lab rolls out one unit at a time: more BP than that waits for the pad).
+--   lab_util        mean over all labs and probes of the interval      lab_util_t2air   the same over T2 air labs only
+--   t2air_labs      most finished T2 air labs at once in the interval  (bar_framework/lab_util.lua is the bot's copy of the formula)
+--   labs row        list=name#id=util/helpBP,... per lab: mean utilization over the interval, most assisting build power seen
 -- Economy (eco row): metal_pull_avg / energy_pull_avg / metal_inc_avg / energy_inc_avg
 --                   averaged over the interval's probes: pull is what the builders are
 --                   spending (game_mechanics 1.1); a single reading is too noisy
@@ -120,6 +125,9 @@ local disabled = {}            -- name -> true once a sub-tracker has errored
 local probes = 0
 local stallM, stallE, floatM, floatE = 0, 0, 0, 0
 local pullM, pullE, incM, incE = 0, 0, 0, 0   -- summed over probes, averaged per snapshot
+-- lab utilization (2026-11-22, KPF 27; tracking_log #2): summed over lab probes, averaged per eco row
+local labU = { n = 0, sum = 0, nA = 0, sumA = 0, maxA = 0, probes = 0 }
+local labPer = {}   -- [labID] = { name, sum, n, help }: per-lab utilization, the `labs` row (every eco row)
 
 -- cumulative counters, updated from callbacks
 -- `lost` counts EVERY loss, including our own reclaims and retrofits.  `enemy_*` counts only
@@ -468,7 +476,13 @@ end
 function widget:GameStart()
     myTeam = Spring.GetMyTeamID()
     myAlly = Spring.GetMyAllyTeamID and Spring.GetMyAllyTeamID()
-    mapX = (Game and Game.mapSizeX) or 0
+    -- 2026-11-22: the ally team of the team we log, not of the local player (in a replay rebuild the player is a spectator, so our own
+    -- commander was counted as an enemy: "first_enemy_near_base def=corcom dist=377" at 3:27 in human game G2)
+    if Spring.GetTeamInfo and myTeam then
+        local _, _, _, _, _, a = Spring.GetTeamInfo(myTeam)
+        if a then myAlly = a end
+    end
+    mapX =(Game and Game.mapSizeX) or 0
     mapZ = (Game and Game.mapSizeZ) or 0
     local sx, _, sz = Spring.GetTeamStartPosition(myTeam)
     startX, startZ = sx or 0, sz or 0
@@ -836,6 +850,8 @@ local mainBtCache = {}
 -- game_mechanics 2.5: support BP beyond what builds that unit in ~2.5 s mostly waits for
 -- units to walk out, so it is not production capacity.
 local LAB_ABSORB_S = 2.5
+-- lab utilization floors (2026-11-22, real-engine sweep knowledge/combat/lab_sweep.md): a lab rolls out at most one flying unit per 1.5 s, ground per 2 s
+local LAB_FLOOR_AIR, LAB_FLOOR_GROUND = 1.5, 2.0
 local function mainBuildTime(defID)
     local c = mainBtCache[defID]
     if c then return c end
@@ -1108,6 +1124,46 @@ teamStats = function()
     return h and h[1]
 end
 
+-- Lab utilization probe (see the header): every finished factory, once a second.
+local function probeLabs()
+    local list = Spring.GetTeamUnits(myTeam) or {}
+    local nA = 0
+    for i = 1, #list do
+        local uid = list[i]
+        local d = UnitDefs[Spring.GetUnitDefID(uid) or -1]
+        if d and d.isFactory and not Spring.GetUnitIsBeingBuilt(uid) then
+            local u = 0
+            local built = Spring.GetUnitIsBuilding(uid)
+            local bd = built and UnitDefs[Spring.GetUnitDefID(built) or -1]
+            if bd and (bd.buildTime or 0) > 0 then
+                local bp = d.buildSpeed or 0
+                local x, _, z = Spring.GetUnitPosition(uid)
+                if x then
+                    for _, o in ipairs(Spring.GetUnitsInCylinder(x, z, 700, myTeam) or {}) do
+                        if o ~= uid and Spring.GetUnitIsBuilding(o) == built then
+                            local od = UnitDefs[Spring.GetUnitDefID(o) or -1]
+                            bp = bp + ((od and od.buildSpeed) or 0)
+                        end
+                    end
+                end
+                u = math.min(1, bp / (bd.buildTime / (bd.canFly and LAB_FLOOR_AIR or LAB_FLOOR_GROUND)))
+                local lp = labPer[uid]
+                if lp then lp.help = math.max(lp.help, bp - (d.buildSpeed or 0)) end
+            end
+            local lp = labPer[uid] or { name = d.name, sum = 0, n = 0, help = 0 }
+            labPer[uid] = lp
+            lp.sum, lp.n = lp.sum + u, lp.n + 1
+            labU.n, labU.sum = labU.n + 1, labU.sum + u
+            if techLevel(d.id) >= 2 and isAirLab(d.id) then
+                nA = nA + 1
+                labU.nA, labU.sumA = labU.nA + 1, labU.sumA + u
+            end
+        end
+    end
+    labU.maxA = math.max(labU.maxA, nA)
+    labU.probes = labU.probes + 1
+end
+
 local function snapshotEco(f)
     local m, ms, mp, mi, _, _, _, _, mx = Spring.GetTeamResources(myTeam, "metal")
     local e, es, ep, ei, _, _, _, _, ex = Spring.GetTeamResources(myTeam, "energy")
@@ -1130,11 +1186,23 @@ local function snapshotEco(f)
         .. "metal_produced=%.0f metal_used=%.0f energy_produced=%.0f energy_used=%.0f "
         .. "stall_m=%.2f stall_e=%.2f float_m=%.2f float_e=%.2f units_total=%d unit_cap=%d "
         .. "wreck_metal=%.0f metal_pull_avg=%.2f energy_pull_avg=%.1f metal_inc_avg=%.2f "
-        .. "energy_inc_avg=%.1f",
+        .. "energy_inc_avg=%.1f lab_util=%.3f lab_util_t2air=%.3f t2air_labs=%d",
         m, ms or 0, mi or 0, mp or 0, mx or 0, e or 0, es or 0, ei or 0, ep or 0, ex or 0,
         s.metalProduced or 0, s.metalUsed or 0, s.energyProduced or 0, s.energyUsed or 0,
         stallM / p, stallE / p, floatM / p, floatE / p, total, cap, wreck,
-        pullM / p, pullE / p, incM / p, incE / p))
+        pullM / p, pullE / p, incM / p, incE / p,
+        labU.n > 0 and labU.sum / labU.n or 0, labU.nA > 0 and labU.sumA / labU.nA or 0, labU.maxA))
+    labU = { n = 0, sum = 0, nA = 0, sumA = 0, maxA = 0, probes = 0 }
+    -- labs row: each lab's mean utilization over the interval and the most assisting BP seen (name#id=util/helpBP)
+    local parts, ids = {}, {}
+    for id in pairs(labPer) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local lp = labPer[id]
+        parts[#parts + 1] = string.format("%s#%d=%.2f/%d", lp.name, id, lp.n > 0 and lp.sum / lp.n or 0, lp.help)
+    end
+    if #parts > 0 then emit("labs", f, "n=" .. #parts .. " list=" .. table.concat(parts, ",")) end
+    labPer = {}
     probes, stallM, stallE, floatM, floatE = 0, 0, 0, 0, 0
     pullM, pullE, incM, incE = 0, 0, 0, 0
 end
@@ -1539,6 +1607,7 @@ function widget:GameFrame(n)
     pmBudget = PIECE_BUDGET
     if n % PROBE_EVERY == 0 then
         safe("probe", probeEconomy)
+        safe("labs", probeLabs)
         safe("threats", scanThreats, n)
     end
     if n % LOS_EVERY == 0 then safe("coverage", scanCoverage, n) end

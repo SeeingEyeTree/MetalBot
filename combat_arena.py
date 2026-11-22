@@ -177,8 +177,124 @@ def scenarios(kind, budgets, levels, seed=1, sample=None, units=None):
             dfn = {"budget": 0, "of": [], "statics": {"budget": sb, "of": pick(rng, STATICS, k, sb / k)}}
             for lv in levels:
                 add({"kind": "static", "a": att, "b": dfn, "fight_s": FIGHT_S * 1.5}, lv)
+    if kind in ("tools", "counters"):
+        out += tool_scenarios(kind, budgets, levels, sample=sample, rng=rng)
     for i, s in enumerate(out):
         s["id"] = f"{kind}-{seed}-{i}"
+    return out
+
+
+# ---- tools (tools/*.lua, tool_index.py): tool vs tool, and each tool vs its own good_vs / bad_vs refs ---------------
+TOOL_BUDGETS = [2000, 6000, 12000]   # default --budgets for --set tools / counters
+TOOL_LEVELS = [3]                    # 3 = each unit runs its tool's behaviours (+ focus fire); --levels 1,3 adds plain FIGHT
+TOOL_RESULTS = OUT_DIR / "tool_results.jsonl"
+TOOL_FILTER = None                   # --tools a,b: only these tools (as side a; a tool ref still fights any tool)
+TOOL_REPEAT = 1                      # --repeat n: every tool scenario n times (x 2 sides)
+
+
+def tool_side(t, budget):
+    """A tool as an arena side: budget split by the tool's shares, with each unit's behaviours."""
+    shares, beh = {}, {}
+    for u in t["units"]:
+        n = u.get("n")
+        if not n or (u.get("share") or 0) <= 0:
+            continue
+        shares[n] = shares.get(n, 0) + u["share"]
+        if u.get("behaviors"):
+            beh[n] = {"behaviors": list(u["behaviors"]), "cfg": u.get("cfg") or {}}
+    return {"budget": budget, "shares": shares, "beh": beh, "tool": t["name"]}
+
+
+def fit_budgets(budgets, ranges):
+    """The budgets inside every (min, max) range; else the middle of the overlap; else the largest minimum."""
+    lo = max(r[0] for r in ranges)
+    hi = min(r[1] for r in ranges)
+    ok = [b for b in budgets if lo <= b <= hi]
+    if ok:
+        return ok
+    return [(lo + hi) / 2] if lo <= hi else [lo]
+
+
+def tool_range(t):
+    b = t.get("budget") or {}
+    return (float(b.get("min") or 0), float(b.get("max") or 1e9))
+
+
+def tag_side(tag, budget):
+    """A tags.lua `arena` set-up as side b -> (scenario kind, side) or None."""
+    ar = tag.get("arena")
+    if not ar:
+        return None
+    total = budget * float(ar.get("ratio", 1.0))
+    layout = ar.get("layout", "duel")
+    units, statics = ar.get("units") or {}, ar.get("statics") or {}
+    sr = float(ar.get("static_ratio", 1.0 if not units else 0.5)) if statics else 0.0
+    side = {"budget": total * (1 - sr) if units else 0, "shares": units} if units else {"budget": 0, "of": []}
+    if statics:
+        side["statics"] = {"budget": total * sr, "shares": statics}
+    if layout == "eco":
+        side["eco"] = ECO
+    kind = {"eco": "eco", "static": "static"}.get(layout, "duel")
+    return kind, side
+
+
+def tool_scenarios(kind, budgets, levels, sample=None, rng=None):
+    import tool_index as TI     # noqa: E402  (lupa; only needed for the tool sets)
+    tools = [t for t in TI.load_tools() if not t.get("error") and t.get("units")]
+    by = {t["name"]: t for t in tools}
+    tags = TI.load_tags()
+    units = TI.load_units()
+    mine = [t for t in tools if not TOOL_FILTER or t["name"] in TOOL_FILTER]
+    out = []
+
+    def add(sc_, lv):
+        for west in [True, False] * TOOL_REPEAT:   # both ways round: cancels any side bias of the map / spawn order
+            out.append(dict(sc_, level=lv, west=west, fight_s=FIGHT_S * (1.5 if sc_["kind"] in ("eco", "static") else 1)))
+
+    if kind == "tools":
+        pairs = [(a, b) for i, a in enumerate(tools) for b in tools[i:]
+                 if not TOOL_FILTER or a["name"] in TOOL_FILTER or b["name"] in TOOL_FILTER]
+        if sample and rng:
+            pairs = rng.sample(pairs, min(sample, len(pairs)))
+        for a, b in pairs:
+            for bud, lv in itertools.product(fit_budgets(budgets, [tool_range(a), tool_range(b)]), levels):
+                add({"kind": "duel", "set": "tools", "tool_a": a["name"], "tool_b": b["name"], "ref": "tool:" + b["name"],
+                     "a": tool_side(a, bud), "b": tool_side(b, bud)}, lv)
+    if kind == "counters":
+        for t in mine:
+            for side in ("good_vs", "bad_vs"):
+                for r in t.get(side) or []:
+                    p = TI.ref_parse(r)
+                    if not p:
+                        continue
+                    ref = f"{p['kind']}:{p['name']}"
+                    base = {"set": "counters", "tool_a": t["name"], "ref": ref, "claim": side}
+                    if p["kind"] == "tool":
+                        o = by.get(p["name"])
+                        if not o:
+                            print(f"  skip {t['name']} {side} {ref}: no such tool")
+                            continue
+                        for bud, lv in itertools.product(fit_budgets(budgets, [tool_range(t), tool_range(o)]), levels):
+                            add(dict(base, kind="duel", tool_b=o["name"], a=tool_side(t, bud), b=tool_side(o, bud)), lv)
+                    elif p["kind"] == "tag":
+                        tg = tags.get(p["name"])
+                        for bud, lv in itertools.product(fit_budgets(budgets, [tool_range(t)]), levels):
+                            ks = tag_side(tg or {}, bud)
+                            if not ks:
+                                print(f"  skip {t['name']} {side} {ref}: the tag has no `arena` set-up in tools/tags.lua")
+                                break
+                            add(dict(base, kind=ks[0], a=tool_side(t, bud), b=ks[1]), lv)
+                    elif p["kind"] == "unit":
+                        u = units.get(p["name"])
+                        if not u or cost(p["name"]) >= 1e8:
+                            print(f"  skip {t['name']} {side} {ref}: unit not in this game version")
+                            continue
+                        for bud, lv in itertools.product(fit_budgets(budgets, [tool_range(t)]), levels):
+                            if u.get("mobile", True):
+                                add(dict(base, kind="duel", a=tool_side(t, bud), b={"budget": bud, "of": [p["name"]]}), lv)
+                            else:
+                                add(dict(base, kind="static", a=tool_side(t, bud),
+                                         b={"budget": 0, "of": [], "statics": {"budget": bud, "of": [p["name"]]}}), lv)
     return out
 
 
@@ -272,7 +388,7 @@ def parse(text):
             except json.JSONDecodeError:
                 pass
             continue
-        if "[ARS]" in line or ("Combat Arena" in line and ("rror" in line or "Removed" in line)):
+        if "[ARS]" in line or "[BH]" in line or ("Combat Arena" in line and ("rror" in line or "Removed" in line)):
             other.append(line.strip())
     return fights, stats, other
 
@@ -286,9 +402,11 @@ def est_seconds(scen, fight_s):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["run", "list", "spike"])
-    ap.add_argument("--set", default="smoke", help="smoke | duels | mixed | eco | static | all")
-    ap.add_argument("--budgets", default=",".join(map(str, BUDGETS)))
-    ap.add_argument("--levels", default=",".join(map(str, LEVELS)))
+    ap.add_argument("--set", default="smoke", help="smoke | duels | mixed | eco | static | all | tools | counters")
+    ap.add_argument("--budgets", default=None, help=f"default {BUDGETS} ({TOOL_BUDGETS} for tools / counters)")
+    ap.add_argument("--levels", default=None, help=f"default {LEVELS} ({TOOL_LEVELS} for tools / counters: 3 = the tools' behaviours)")
+    ap.add_argument("--repeat", type=int, default=1, help="tools / counters: run every scenario this many times (x 2 sides)")
+    ap.add_argument("--tools", default="", help="tools / counters: comma list of tool names to test (default every tool in tools/)")
     ap.add_argument("--units", default="", help="comma list of unit names or tiers (t1,t2,t3,air); default all")
     ap.add_argument("--sample", type=int, default=None, help="random subset size (duel pairs / mixed / eco / static)")
     ap.add_argument("--seed", type=int, default=1)
@@ -299,7 +417,7 @@ def main():
     ap.add_argument("--batch", type=int, default=160, help="scenarios per engine game")
     ap.add_argument("--parallel", type=int, default=1, help="engine games at once (one core + ~4 GB each)")
     ap.add_argument("--max-speed", type=float, default=100)
-    ap.add_argument("--out", default=str(RESULTS))
+    ap.add_argument("--out", default=None, help=f"default {RESULTS} ({TOOL_RESULTS} for tools / counters)")
     ap.add_argument("--referee", default=None, help="spike: a referee .lua to run as is")
     a = ap.parse_args()
 
@@ -310,6 +428,15 @@ def main():
                 print(line)
         return 0
 
+    toolset = a.set in ("tools", "counters")
+    a.budgets = a.budgets or ",".join(map(str, TOOL_BUDGETS if toolset else BUDGETS))
+    a.levels = a.levels or ",".join(map(str, TOOL_LEVELS if toolset else LEVELS))
+    a.out = a.out or str(TOOL_RESULTS if toolset else RESULTS)
+    global TOOL_REPEAT
+    TOOL_REPEAT = max(1, a.repeat)
+    if a.tools:
+        global TOOL_FILTER
+        TOOL_FILTER = set(a.tools.split(","))
     units = None
     if a.units:
         units = []
