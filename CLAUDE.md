@@ -144,6 +144,22 @@ before loading restores the old rule; tests for the old geometry set it).
 cap makes a bigger economy worth building. Results from before this change were measured under the 2k
 or 5k cap and are not directly comparable.
 
+## bar_framework is a submodule (2026-11-22)
+
+`bar_framework/` is the **bar-framework** repo (`https://github.com/SeeingEyeTree/bar-framework.git`; a standalone checkout sits at
+`..\bar-framework`), mounted as a git submodule so other bots (a 1v1 bot for normal maps, an 8v8 bot for Supreme) can share it. Its
+history came along (`git subtree split`). The split changed no order: `order_check.py` gave identical streams in all 6 games, and
+53 of 53 test suites pass.
+- **After a clone or a pull:** run `git submodule update --init`. Without it `bar_framework\` is empty; `deploy.ps1` and
+  `bot_testing.py` then stop with that message. This applies on TreeServer too.
+- **Changing the framework:**
+  1. `cd bar_framework`, then `git checkout main`. A submodule update leaves it on a detached HEAD.
+  2. Edit, commit and push there.
+  3. In MetalBot, `git add bar_framework` and commit: that moves MetalBot's pointer to the new framework commit.
+- **Pinning:** each bot repo pins one framework commit. MetalBot's frozen opponents (CORE_v4_proxy, CORE_v4_base, ...) run on that
+  same commit.
+- **What stays in MetalBot:** stances, machines, tools, blueprints and all the Python tooling (harness, eco_sim, arena, tests).
+
 ## Bot structure
 
 A bot is a **folder** containing three Lua widget files:

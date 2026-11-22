@@ -1,0 +1,4 @@
+[submodule "bar_framework"]
+	path = bar_framework
+	url = https://github.com/SeeingEyeTree/bar-framework.git
+	branch = main

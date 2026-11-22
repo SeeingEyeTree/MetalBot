@@ -727,6 +727,9 @@ def copy_shared_deps(widgets_dir: Path, skip: set) -> None:
     # bar_framework/ shared Lua utilities
     # Loaded in bot code via: VFS.Include("LuaUI/Widgets/bar_framework/<file>.lua")
     fw_src = REPO_DIR / "bar_framework"
+    if not any(fw_src.glob("*.lua")):
+        # bar_framework/ is a git submodule (the bar-framework repo, 2026-11-22): empty until it is checked out
+        raise SystemExit("bar_framework/ is empty: run  git submodule update --init  (it is the bar-framework repo, a submodule)")
     if fw_src.is_dir():
         fw_dst = widgets_dir / "bar_framework"
         fw_dst.mkdir(exist_ok=True)

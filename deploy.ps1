@@ -98,6 +98,10 @@ foreach ($f in $files) {
     Write-Host "Copied $f"
 }
 
+# bar_framework\ is a git submodule (the bar-framework repo, 2026-11-22): empty until it is checked out.
+if (-not (Get-ChildItem (Join-Path $src "bar_framework") -Filter *.lua -ErrorAction SilentlyContinue)) {
+    throw "bar_framework\ is empty: run  git submodule update --init  (it is the bar-framework repo, a submodule)"
+}
 # Everything under bar_framework\ (including behaviors\), stances\ and blueprints\general\ is copied too, so a new
 # module or behavior needs no entry in the list above.
 foreach ($dir in @("bar_framework", "stances", "machines", "tools", "blueprints\general")) {
