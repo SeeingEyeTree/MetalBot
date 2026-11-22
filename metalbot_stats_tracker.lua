@@ -235,6 +235,14 @@ local function cost(defID)
     return d and d.metalCost or 0
 end
 
+-- combat strength (bar_framework/combat_strength.lua, arena-fitted; 2026-11-20): the army row's cs_g / cs_a = the army's worth vs
+-- ground / air (cost x strength index, x hp fraction), a metal-like number next to mv.  Report only.
+local CS
+do
+    local ok, mod = pcall(VFS.Include, "LuaUI/Widgets/bar_framework/combat_strength.lua")
+    if ok and type(mod) == "table" then CS = mod end
+end
+
 local function name(defID)
     local d = defID and UnitDefs[defID]
     return d and d.name or "?"
@@ -1137,6 +1145,7 @@ local function snapshotUnits(f)
     local bp, bpIdle, facN, facBusy = 0, 0, 0, 0
     local t2 = 0
     local armyN, armyMv, hpSum, cx, cz = 0, 0, 0, 0, 0
+    local csG, csA = 0, 0
     local armyAir, armyGnd, defAir, defGnd, aaDedicated = 0, 0, 0, 0, 0
     local armyPos, comp = {}, {}
     local facPos, aaPos, antiPos = {}, {}, {}   -- for coverage of factories / commander
@@ -1207,6 +1216,10 @@ local function snapshotUnits(f)
                         local hp, maxHp = Spring.GetUnitHealth(uid)
                         armyN, armyMv = armyN + 1, armyMv + cost(defID)
                         if hp and maxHp and maxHp > 0 then hpSum = hpSum + hp / maxHp end
+                        if CS then
+                            local hf = (hp and maxHp and maxHp > 0) and hp / maxHp or 1
+                            csG, csA = csG + CS.WorthVs(defID, "ground") * hf, csA + CS.WorthVs(defID, "air") * hf
+                        end
                         if x then
                             cx, cz = cx + x, cz + z
                             armyPos[#armyPos + 1] = {x, z}
@@ -1280,8 +1293,8 @@ local function snapshotUnits(f)
     for i = 1, math.min(6, #names) do top[i] = names[i] .. ":" .. comp[names[i]] end
     local groups, mainShare = groupStats(armyPos)
     emit("army", f, string.format(
-        "n=%d mv=%.0f hp=%.2f spread=%.0f dist_base=%.0f groups=%d main_share=%.2f comp=%s",
-        armyN, armyMv, armyN > 0 and hpSum / armyN or 0, spread, distBase, groups, mainShare,
+        "n=%d mv=%.0f hp=%.2f spread=%.0f dist_base=%.0f groups=%d main_share=%.2f cs_g=%.0f cs_a=%.0f comp=%s",
+        armyN, armyMv, armyN > 0 and hpSum / armyN or 0, spread, distBase, groups, mainShare, csG, csA,
         #top > 0 and table.concat(top, ",") or "-"))
 
     -- The commander: losing it ends the game, so how exposed is it?

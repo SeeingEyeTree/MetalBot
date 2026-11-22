@@ -353,7 +353,8 @@ def print_group(name, sums):
 # ── summaries ────────────────────────────────────────────────────────────────
 
 MILESTONES = (200, 400, 800, 1600, 3200, 6400)
-DBL_WINDOWS = ((6, 12), (10, 16), (14, 20))     # minutes: income doubling time fitted over each window (dbl_<a>_<b>)
+DBL_WINDOWS = ((6, 12), (10, 16), (14, 20))
+ALLOC_WINDOWS = ((5, 8), (8, 11), (11, 14))     # minutes: BP-allocation windows (pay_<a>_<b>, bpeco_<a>_<b>; alloc_window)     # minutes: income doubling time fitted over each window (dbl_<a>_<b>)
 
 
 def fit_doubling(tl, lo, hi):
@@ -391,6 +392,13 @@ def summarize(res):
     for lo, hi in DBL_WINDOWS:
         d = fit_doubling(tl, lo, hi)
         s[f"dbl_{lo}_{hi}"] = round(d, 2) if d else None
+    for lo, hi in ALLOC_WINDOWS:            # BP allocation (alloc_window): payback and BP:eco over each window
+        a = next((r for r in tl if r["frame"] == lo * 1800), None)
+        b = next((r for r in tl if r["frame"] == hi * 1800), None)
+        if b and "spent" in b:
+            w = alloc_window(a, b)
+            s[f"pay_{lo}_{hi}"] = round(w["payback_s"]) if w["payback_s"] != float("inf") else None
+            s[f"bpeco_{lo}_{hi}"] = round(w["bp_eco"], 2)
     if tl and "dragon_m" in tl[-1]:
         at20 = next((r for r in tl if r["frame"] == 36000), tl[-1])
         s["dragon20"] = round(at20.get("dragon_m", 0))          # metal into Dragons by 20:00
@@ -420,6 +428,7 @@ def print_summary(res):
     print(f"income (avg m/s at minute)  {inc}")
     print(f"time to m/s (min)           {ms}")
     print("doubling time (min)         " + "  ".join(f"{lo}-{hi}:{s.get(f'dbl_{lo}_{hi}') or '-'}" for lo, hi in DBL_WINDOWS))
+    print("eco payback s (BP:eco)      " + "  ".join(f"{lo}-{hi}:{s.get(f'pay_{lo}_{hi}') or '-'} ({s.get(f'bpeco_{lo}_{hi}', '-')})" for lo, hi in ALLOC_WINDOWS))
     print(f"metal produced {s.get('mprod')}  used {s.get('mused')}  wasted {s.get('mwaste')}  bank at end {s.get('bank_end')}"
           f"  units {s.get('units_end')}")
     if "dragon20" in s:
@@ -452,6 +461,37 @@ def ledger_window(a, b):
             if d:
                 out.setdefault(cls, {})[k] = d
     return out
+
+
+# BUILD-POWER ALLOCATION (user 2026-11-21, knowledge/tracking_log.md #1): the nano-column block over-built BP -- its nanos spent more BP building more
+# nanos than building eco -- and no measure flagged it (bp_idle% counts only idle builders; BP busy building BP looks healthy).
+#   payback_s  = (metal into eco buildings + into BP) / income gained over the window: seconds an eco investment takes to pay back (lower = better)
+#   bp_eco     = metal into BP (nanos, cons) / metal into eco buildings (the user's "3k of BP for 1k of eco" = 3)
+#   bpt_*%     = share of all builders' BP-seconds building eco / building BP / building army / not building
+# Checked on ecosim/runs/pull_fill (5-8 min, medians): old block start payback 123-127 s, bp_eco 1.6; leapfrog crews 89-93 s, 1.1-1.2.
+ALLOC_ECO = ("mex", "wind", "moho", "fusion", "afus", "storage", "solar", "energy")
+ALLOC_BP = ("nano", "con")
+
+
+def alloc_window(a, b):
+    """BP-allocation measures between two timeline rows (a may be None = game start)."""
+    sp_a, sp_b = ((a or {}).get("spent") or {}), (b.get("spent") or {})
+    d = {k: sp_b.get(k, 0) - sp_a.get(k, 0) for k in set(sp_a) | set(sp_b)}
+    eco = sum(d.get(k, 0) for k in ALLOC_ECO)
+    bp = sum(d.get(k, 0) for k in ALLOC_BP)
+    gain = b["mi"] - ((a or {}).get("mi") or 0)
+    lw = ledger_window(a, b)
+    t = {"eco": 0, "bp": 0, "army": 0, "off": 0}
+    for cls, kv in lw.items():
+        for k, v in kv.items():
+            if not k.startswith("build:"):
+                t["off"] += v
+            else:
+                c = k[6:]
+                t["eco" if c in ALLOC_ECO else "bp" if c in ALLOC_BP else "army"] += v     # army: army units, labs and other production
+    tot = sum(t.values()) or 1
+    return {"payback_s": (eco + bp) / gain if gain > 1 else float("inf"), "bp_eco": bp / max(eco, 1),
+            "bpt_eco%": 100 * t["eco"] / tot, "bpt_bp%": 100 * t["bp"] / tot, "bpt_army%": 100 * t["army"] / tot, "bpt_off%": 100 * t["off"] / tot}
 
 
 def group_ledger(lw, classes=None):
@@ -606,6 +646,7 @@ def _window_stats(runs, f0, f1):
             **{"n_" + k: b["fin"].get(k, 0) for k in ("mex", "moho", "wind", "fusion", "nano", "con", "lab")},
             "bp_build%": 100 * g.get("build", 0) / tot, "bp_idle%": 100 * (g.get("idle", 0) + g.get("no_target", 0) + g.get("wait", 0)) / tot,
             **{"spent_" + k: (sp_b.get(k, 0) - sp_a.get(k, 0)) / ((f1 - f0) / 30) for k in set(sp_b) | set(sp_a)},
+            **alloc_window(a, b),
         })
     if not rows:
         return {}
@@ -618,7 +659,7 @@ def cmd_compare(a):
     print(f"A = {a.a} ({len(A)} runs)   B = {a.b} ({len(B)} runs)   values are medians over runs; spent_* = metal/s by what was built")
     step = int(a.window * 1800)
     keys = ["m_inc", "m_use", "e_inc", "m_bank", "e_bank%", "n_mex", "n_moho", "n_wind", "n_fusion", "n_nano", "n_con", "n_lab",
-            "bp_build%", "bp_idle%"]
+            "bp_build%", "bp_idle%", "payback_s", "bp_eco", "bpt_eco%", "bpt_bp%", "bpt_army%", "bpt_off%"]
     windows = list(range(step, int(max(r["timeline"][-1]["frame"] for r in A + B)) + 1, step))
     stats = [(f1, _window_stats(A, f1 - step, f1), _window_stats(B, f1 - step, f1)) for f1 in windows]
     spend = sorted({k for _, sa, sb in stats for k in list(sa) + list(sb) if k.startswith("spent_")})
@@ -627,7 +668,7 @@ def cmd_compare(a):
         line = f"{k:10s}"
         for _, sa, sb in stats:
             va, vb = sa.get(k, 0), sb.get(k, 0)
-            line += f"{va:6.0f}>{vb:<7.0f}"
+            line += (f"{va:6.2f}>{vb:<7.2f}" if k == "bp_eco" else f"{va:6.0f}>{vb:<7.0f}")
         print(line)
     sa = [r["summary"].get("inc20") for r in A if r["summary"].get("inc20")]
     sb = [r["summary"].get("inc20") for r in B if r["summary"].get("inc20")]

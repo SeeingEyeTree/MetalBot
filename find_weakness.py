@@ -297,6 +297,26 @@ def metal_float(m):
                    "more factories); see also production_idle")
 
 
+def bp_overbuilt(m):
+    """Build power over-built for the eco it builds (knowledge/tracking_log.md #1): eco payback / BP:eco from the [LED] spend rows the
+    harness keeps in result["bot_echo"] (results from before 2026-11-22 do not have them)."""
+    import ledger_report as LR
+    lines = (m.r.get("bot_echo") or {}).get(str(m.team)) or []
+    rows = LR.parse_lines(lines)["spend"]
+    al = LR.alloc_windows(rows)
+    bad = [a for a in al if a["flag"]]
+    if not bad:
+        return None
+    worst = max(bad, key=lambda a: a["bp_eco"])
+    ev = ["eco payback (metal into eco + BP per m/s of income gained): " + LR.alloc_text(al),
+          f"{worst['lo']}-{worst['hi']} min: {worst['bp'] / 1000:.1f}k metal into build power, {worst['eco'] / 1000:.1f}k into eco, income +{worst['gain']:.0f}",
+          "build power = nanos + constructors (whitelist); labs / decoys and reclaim shown apart; logs before 2026-11-22 read '(all bp)'"]
+    sev = 35 + min(45, 30 * (worst["bp_eco"] - LR.ALLOC_BP_ECO_MAX)) + min(15, max(0, ((worst["payback_s"] or 0) - LR.ALLOC_PAYBACK_MAX) / 10))
+    return finding("bp_overbuilt", sev, "Build power over-built for the eco it builds", ev,
+                   "fewer nanos per eco block / fill nano columns later (nano_cols NC_LEAP crews, NC_NANO_PATTERN); "
+                   "check eco_sim compare payback_s / bp_eco / bpt_* rows")
+
+
 def production_idle(m):
     bad = []
     for u in m.by_kind.get("units", []):
@@ -543,7 +563,7 @@ DETECTORS = [early_threat_undefended, no_early_warning, late_scouting, no_counte
              no_ground_defense, builder_attrition, metal_float, production_idle,
              undefended_economy, slow_macro, unit_cap_pressure, army_scattered, bad_trades,
              piecemeal_engagement, aa_coverage_gap, strategic_exposure, commander_exposed,
-             radar_warning_unused]
+             radar_warning_unused, bp_overbuilt]
 
 
 def compare(m):

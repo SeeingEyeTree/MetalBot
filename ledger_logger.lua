@@ -8,9 +8,12 @@
 --                    m_inc m_pull m_bank(fraction of storage) e_inc e_pull e_fill    the team's resources
 --                    cap=<units>/<max>  labs_busy/labs_idle  cons_idle  nano_idle  bp_use (share of all build power in use)
 --                    to_<kind>=<metal/s>   the metal rate the builders are putting into each kind of thing:
---                      army_ground army_air   combat units        bp    constructors, labs, nanos, decoy commanders, rez bots
+--                      army_ground army_air   combat units        bp    constructors, labs, nanos, decoy commanders (a whitelist: BpKind; rez
+--                                                                           bots, minelayers, spies count as other) = to_bp_nano + _con + _lab + _decoy
 --                      eco   mexes, energy, storage               defence   armed structures      other   the rest   commander
 --                    explained = sum of the to_ rates; unexplained = m_pull - explained (what the builders' own numbers miss)
+--                    m_reclaim = metal/s our builders are reclaiming now (their GetUnitResources metalMake; commanders excluded), m_reclaim_rez =
+--                      the rez bots' part -- reclaim is a temporary income, kept apart from extraction (eco payback, ledger_report.py)
 --                    why = spending (pull is >= 90% of income, or the bank is not filling) | unit_cap | idle_labs | energy |
 --                          build_power (all builders busy: more BP would spend more) | idle_builders | nothing_to_build
 --   [LED] fight    one row per fight (events closer than FIGHT_GAP frames): what each side LOST, in value_weights terms
@@ -199,11 +202,33 @@ end
 
 local SPEND_KINDS = { "army_ground", "army_air", "bp", "eco", "defence", "commander", "other" }
 
+-- BUILD POWER WE CARE ABOUT (user 2026-11-21, knowledge/tracking_log.md #1): a WHITELIST, so units that technically have build power but
+-- cannot build with it -- rez bots, minelayers, spy bots, the assist-only Fark -- do not count as build power (their spend goes to `other`).
+-- Decoy commanders DO build (the metal sink uses them as build power late in the game, user 2026-11-22): their own column.
+-- to_bp = to_bp_nano + to_bp_con + to_bp_lab + to_bp_decoy.
+local BP_CON = {}
+for _, n in ipairs({ "armck", "corck", "armcv", "corcv", "armca", "corca", "armch", "corch", "armcs", "corcs",
+                     "armack", "corack", "armacv", "coracv", "armaca", "coraca", "armacsub", "coracsub",
+                     "armfast", "corfast", "armconsul" }) do BP_CON[n] = true end
+local BP_NANO = {}
+for _, n in ipairs({ "armnanotc", "cornanotc", "armnanotct2", "cornanotct2", "armnanotcplat", "cornanotcplat" }) do BP_NANO[n] = true end
+local REZ = { armrectr = true, cornecro = true }
+local BP_DECOY = { armdecom = true, cordecom = true }
+local function BpKind(d)
+    if d.isFactory then return "lab" end
+    if BP_NANO[d.name] then return "nano" end
+    if BP_CON[d.name] then return "con" end
+    if BP_DECOY[d.name] then return "decoy" end
+    return nil
+end
+
 local function SpendRow(f)
     local mCur, mStor, mPull, mInc = Res("metal")
     local eCur, eStor, ePull, eInc = Res("energy")
     local to = {}
     for _, k in ipairs(SPEND_KINDS) do to[k] = 0 end
+    local bpBy = { nano = 0, con = 0, lab = 0, decoy = 0 }
+    local recl, reclRez = 0, 0          -- metal/s our builders are reclaiming now (GetUnitResources metalMake; commanders' own income excluded)
     local labsBusy, labsIdle, consIdle, nanoIdle, nBuilders = 0, 0, 0, 0, 0
     local bpAll, bpUsed = 0, 0
     for _, uid in ipairs(Spring.GetTeamUnits(myTeam) or {}) do
@@ -218,7 +243,19 @@ local function SpendRow(f)
                 local td = UnitDefs[Spring.GetUnitDefID(tgt) or -1]
                 if td and (td.buildTime or 0) > 0 then
                     local k = SpendKind(td)
-                    to[k] = to[k] + power * d.buildSpeed * (td.metalCost or 0) / td.buildTime
+                    local rate = power * d.buildSpeed * (td.metalCost or 0) / td.buildTime
+                    if k == "bp" then
+                        local b = BpKind(td)                  -- the whitelist: rez bots, minelayers, spies, decoys are not build power
+                        if b then bpBy[b] = bpBy[b] + rate else k = "other" end
+                    end
+                    to[k] = to[k] + rate
+                end
+            end
+            if not d.isFactory and not (d.customParams and d.customParams.iscommander) and Spring.GetUnitResources then
+                local mMake = Spring.GetUnitResources(uid)
+                if mMake and mMake > 0 then
+                    recl = recl + mMake
+                    if REZ[d.name] then reclRez = reclRez + mMake end
                 end
             end
             bpAll = bpAll + d.buildSpeed
@@ -250,6 +287,7 @@ local function SpendRow(f)
     end
     local parts = {}
     for _, k in ipairs(SPEND_KINDS) do parts[#parts + 1] = fmt("to_%s=%.0f", k, to[k]) end
+    parts[#parts + 1] = fmt("to_bp_nano=%.0f to_bp_con=%.0f to_bp_lab=%.0f to_bp_decoy=%.0f m_reclaim=%.1f m_reclaim_rez=%.1f", bpBy.nano, bpBy.con, bpBy.lab, bpBy.decoy, recl, reclRez)
     local iv = IV and IV.t.last
     Out(fmt("[LED] spend %s m_inc=%.0f m_pull=%.0f m_bank=%.2f e_inc=%.0f e_pull=%.0f e_fill=%.2f cap=%d/%d labs_busy=%d labs_idle=%d cons_idle=%d nano_idle=%d bp_use=%.2f %s explained=%.0f unexplained=%.0f why=%s army_idle=%.2f army_eff=%.0f wasted=%.0f",
         Stamp(f), mInc, mPull, bankFrac, eInc, ePull, eFill, units, cap, labsBusy, labsIdle, consIdle, nanoIdle, bpUse,

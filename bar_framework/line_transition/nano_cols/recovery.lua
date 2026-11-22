@@ -56,7 +56,7 @@ function M.Install(X)
     -- the kind of items a finished block should have standing now
     local function StandingKind(b)
         if b.state == "final" then return b.target end
-        if b.state == "t1done" and b.kind ~= "gap" then return b.kind end
+        if b.state == "t1done" and b.kind ~= "gap" then return (b.kind == "lab" and b.one) and "lab1" or b.kind end
         return nil
     end
 

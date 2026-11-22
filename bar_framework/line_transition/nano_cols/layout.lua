@@ -27,24 +27,30 @@ do
     SPEC.mex  = grid("mex",    { 32, 96, 160, 224, 288 }, { -64, 0, 64 })
     SPEC.moho = grid("moho",   { 32, 96, 160, 224, 288 }, { -64, 0, 64 })
     SPEC.wind = grid("wind",   { 40, 88, 136, 184, 232, 280 }, { -72, -24, 24, 72 })
+    -- NC_WIND_ROWGAP (user 2026-11-21): a 16-elmo gap between the rows (6 across touching, 3 rows at 64): 18 winds -- a dying wind's blast
+    -- (windboom r 90, 89 dmg) reaches fewer neighbours, so a block does not chain away (blueprints/general/nc_wind_block_rowgap16.lua)
+    SPEC.wind_rg = grid("wind", { 40, 88, 136, 184, 232, 280 }, { -64, 0, 64 })
     SPEC.fusion = grid("fusion", { 40, 120, 200, 280 }, { -40, 40 })
     SPEC.afus = grid("afus",   { 64, 160, 256 }, { -48, 48 })
     -- two T2 air labs side by side (user 2026-10-31: 2 x 144 fit the 320 cell; one used to sit alone at dc 168).  dc 72 / 232 span 0..144 and
     -- 160..304: both are 8 mod 16 like every 144-wide footprint
     SPEC.lab  = { { role = "lab_t2_air", dc = 72, da = 8 }, { role = "lab_t2_air", dc = 232, da = 8 } }
+    SPEC.lab1 = { SPEC.lab[1] }      -- NC_LAB_ONE_FIRST (user 2026-11-21): a lab block that holds one T2 air lab (the second only when it is wanted)
     SPEC.airlab = { { role = "lab_t1_air", dc = 160, da = 0 } }     -- a T1 air lab (144 x 96) when the line's is lost (nano_cols/recovery.lua)
     -- a NURSERY (user 2026-11-04): 6x4 nanos on the wind grid, built to be flown to the metal sink (sink_lift.lua) and rebuilt; an empty one the sink no
     -- longer needs becomes a mex block (nano_cols/recovery.lua)
     SPEC.nursery = grid("nano", { 40, 88, 136, 184, 232, 280 }, { -72, -24, 24, 72 })
 end
 M.SPEC = SPEC
-M.UNITS = { mex = 15, moho = 15, wind = 24, fusion = 8, afus = 6, lab = 2, airlab = 1, nursery = 24 }
+M.UNITS = { mex = 15, moho = 15, wind = 24, fusion = 8, afus = 6, lab = 2, lab1 = 1, airlab = 1, nursery = 24 }
 
 -- o = { ox, oz (world point of a = 0, c = 0), ux, uz (unit vector of +a), vx, vz (unit vector of +c), nc, mapX, mapZ, margin }
 function M.New(o)
     local L = { ox = o.ox, oz = o.oz, ux = o.ux, uz = o.uz, vx = o.vx, vz = o.vz, nc = o.nc, nb = o.nc + 1,
                 mapX = o.mapX, mapZ = o.mapZ, margin = o.margin or 96 }
     L.width = L.nb * M.BW + L.nc * M.NW
+    L.windKind = o.windRowGap and "wind_rg" or "wind"        -- NC_WIND_ROWGAP: the wind block's spec for this block
+    L.windN = #SPEC[L.windKind]
     function L.World(a, c) return L.ox + L.ux * a + L.vx * c, L.oz + L.uz * a + L.vz * c end
     function L.BC0(j) return j * M.PITCH end                  -- building column j (0 .. nb-1): near edge
     function L.NC0(i) return i * M.PITCH + M.BW end           -- nano column i (0 .. nc-1): near edge
@@ -65,7 +71,7 @@ function M.New(o)
     -- the items of a block (world positions), kind = mex | moho | wind | fusion | afus | lab
     function L.BlockItems(kind, j, r)
         local out, c0, a0 = {}, L.BC0(j), L.RowA(r)
-        for _, s in ipairs(SPEC[kind] or {}) do
+        for _, s in ipairs(SPEC[kind == "wind" and L.windKind or kind] or {}) do
             local x, z = L.World(a0 + s.da, c0 + s.dc)
             out[#out + 1] = { role = s.role, x = x, z = z, a = a0 + s.da, c = c0 + s.dc }
         end

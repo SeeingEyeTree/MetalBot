@@ -17,6 +17,9 @@
 --     closest of equal clumps, only where it hits more enemies than friends (FF_W per friend).
 -- Publishes rec.arty = { cx, cz, vx, vz, n (landed), lift (waiting / in the air), total, range, home, danger } for click_army (army_groups -> CA.SetSupport).
 -- cfg: n, groups, from_income, hold_s, UNIT (role), TARGET, DENSITY_R, FF_W, BEHIND, SPACING, STEP, HOLD_STEP, LIFT_DIST, HOME_R, DANGER_MULT, BACK, RANGE_FRAC.
+-- PUSH (user 2026-11-09, off by default; on for the Tzars, support/stop.lua): while the group says its front is light (rec.push, click_army
+-- ESCORT_DIVE) the landed units MOVE their step instead of FIGHTing it, so a trickle of enemies does not stop the line (the density SET_TARGET
+-- keeps them firing while they walk).
 local ROLES = VFS.Include("LuaUI/Widgets/bar_framework/roles.lua")
 
 local M = { name = "arty", LABEL = "Quakers" }
@@ -25,7 +28,7 @@ local M = { name = "arty", LABEL = "Quakers" }
 M.CFG = { N = 5, groups = 3, from_income = 300, hold_s = 20, UNIT = "arty_t2_veh", TARGET = nil, DENSITY_R = 250, FF_W = 1.5,
           BEHIND = 800, SPACING = 90, STEP = 600, LIFT_DIST = 1800, HOME_R = 1500,
           DANGER_MULT = 1.0, BACK = 300, RANGE_FRAC = 0.85, HOLD_STEP = 150, LIFT_PRIO = 10, HOME_RESPOND_R = 1400, HOME_LEASH = 700,
-          HP_W = 2.0, STICK = 1.5 }
+          HP_W = 2.0, STICK = 1.5, PUSH = false }
 
 local CMD_SET_TARGET, CMD_CANCEL_TARGET = 34923, 34924
 local ENEMY_UNITS = (type(Spring.ENEMY_UNITS) == "number") and Spring.ENEMY_UNITS or -4
@@ -267,7 +270,7 @@ function M.Update(rec, units, cfg, frame, ctx)
     for i, uid in ipairs(landed) do
         local off = (i - (n + 1) / 2) * sp
         local x, z = cx + px * off, cz + pz * off
-        local cmd = ctx.CMD_FIGHT
+        local cmd = (rec.push and (cfg.PUSH or M.CFG.PUSH)) and ctx.CMD_MOVE or ctx.CMD_FIGHT
         if danger then
             x, z = x - dx * (cfg.BACK or M.CFG.BACK), z - dz * (cfg.BACK or M.CFG.BACK)
             cmd = ctx.CMD_MOVE

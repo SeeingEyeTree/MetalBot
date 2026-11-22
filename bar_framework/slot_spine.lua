@@ -1914,6 +1914,34 @@ function M.AdoptCon(uid)
     return true
 end
 
+-- NC_LEAP (user 2026-11-21, nano_cols/crews.lua): the nano-column crews borrow finished spine nanos by air transport ("pull nanos from the line /
+-- spine, they replace quickly").  NanoIDs: the spine's finished nanos.  TakeNano: the spine forgets one and builds it again at its spot (the
+-- REBUILD_NANOS queue, after REBUILD_DELAY -- the transport has lifted it by then), whatever REBUILD_NANOS says.
+function M.NanoIDs()
+    local out = {}
+    if not S then return out end
+    for uid in pairs(S.nanos) do
+        if Alive(uid) and not Spring.GetUnitIsBeingBuilt(uid) then out[#out + 1] = uid end
+    end
+    return out
+end
+
+function M.TakeNano(uid)
+    if not S then return false end
+    local N = S.nanos[uid]
+    if not N then return false end
+    if N.item and not N.item.sacrificed then
+        S.rebuild = S.rebuild or {}
+        S.rebuild[#S.rebuild + 1] = { item = N.item, block = S.blocks[N.block], since = S.frame }
+    end
+    for _, ses in ipairs(S.sessions) do
+        if not ses.done then S.env.BP_PLACER.OnUnitDestroyed(ses.state, uid) end
+    end
+    S.nanos[uid] = nil
+    Log("nano %d taken by the nano-column crews: built again at its spot", uid)
+    return true
+end
+
 function M.OnUnitDestroyed(uid, attackerID)
     if not S then return end
     -- REBUILD_NANOS: a nano the enemy killed (an attacker; our own reclaims have none) is queued to be built again

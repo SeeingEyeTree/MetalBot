@@ -8,6 +8,7 @@ it has LOST to the enemy (all / eco: the tracker's `combat` rows lost_enemy_*, i
 so team 1's lost_eco is the eco team 0 destroyed).  The last block is the user's preferred judgement (knowledge/game_mechanics.md 10): enemy eco destroyed, metal wasted, stall.
 """
 import json
+import re
 import sys
 
 CHECKS = (9000, 14400, 18000, 27000, 36000, 54000)
@@ -30,6 +31,47 @@ def fmt(v, w=8):
     return f"{v:>{w},.0f}"
 
 
+LUAERR_RE = re.compile(r"\[LUAERR\] (\d+:\d+) (\S+) \(#(\d+)\): (.*)")
+FSM_OK_RE = re.compile(r"\[FSM\] machine '([^']+)' loaded")
+FSM_BAD_RE = re.compile(r"\[FSM\] (?:machine '([^']+)' (?:rejected|did not load)|ERROR )")
+
+
+def health(r, names):
+    """Did both bots play the whole game as configured?  Flags a widget the engine removed / a Lua out-of-memory
+    (result["lua_failure"]), subsystem errors the runtimes contained ([LUAERR] rows: that subsystem skipped those
+    ticks), and a state machine that did not load (the bot then plays its fallback stance options, a different bot)."""
+    lf = r.get("lua_failure")
+    if lf:
+        print(f"   ** LUA FAILURE at frame {lf.get('frame')} ({(lf.get('frame') or 0) / 1800:.1f} min): {lf.get('what')}"
+              f" -- that side played on without it; do not count this game **")
+    echo = r.get("bot_echo") or {}
+    for t in (0, 1):
+        rows = echo.get(str(t)) or echo.get(t) or []
+        errs = {}                                   # tag -> [first clock, first message, highest count]
+        for line in rows:
+            m = LUAERR_RE.search(line)
+            if m:
+                e = errs.setdefault(m.group(2), [m.group(1), m.group(4), 0])
+                e[2] = max(e[2], int(m.group(3)))
+        if errs:
+            print(f"   ** {names[t]} (team {t}): {len(errs)} subsystem(s) raised Lua errors (contained) **")
+            for tag, (clock, msg, n) in sorted(errs.items(), key=lambda kv: kv[1][0]):
+                print(f"      {tag}: {n}x, first at {clock}: {msg[:160]}")
+        ok = [m.group(1) for m in map(FSM_OK_RE.search, rows) if m]
+        bad = [line for line in rows if FSM_BAD_RE.search(line)]
+        if bad:
+            print(f"   ** {names[t]} (team {t}): state machine NOT loaded -- playing the fallback stance options **")
+            for line in bad[:3]:
+                print(f"      {line[:200]}")
+        elif ok:
+            print(f"   {names[t]} (team {t}): machine '{ok[0]}' loaded")
+    if not lf and r.get("lua_errors"):
+        # the engine's own error lines (BAR's stock gui_pip / CreateShader failures are normal in headless runs)
+        ours = [e for e in r["lua_errors"] if "gui_pip" not in e and "CreateShader" not in e]
+        if ours:
+            print(f"   {len(ours)} other Lua error line(s) in the logs; first: {ours[0].splitlines()[0][:160]}")
+
+
 def summary(path):
     r = json.load(open(path, encoding="utf-8"))
     tl = r.get("tracker_timeline") or []
@@ -43,6 +85,7 @@ def summary(path):
     if r.get("desync"):
         print(f"   ** DESYNC: {r['desync']['player']} out of sync from frame {r['desync']['frame']}"
               f" ({r['desync']['frame'] / 1800:.1f} min) -- later numbers come from diverged games **")
+    health(r, names)
     if ds:
         print(f"   END_SCORE {names[0]}={ds.get('score0', 0):,.0f}  {names[1]}={ds.get('score1', 0):,.0f}"
               f"  (army {ds.get('mv0', 0):,.0f} / {ds.get('mv1', 0):,.0f}, income {ds.get('metal_inc0', 0):.0f}"
@@ -70,6 +113,14 @@ def summary(path):
             x = e[-1]
             print(f"   {names[t]}: metal wasted (excess) {x.get('metal_excess', 0):,.0f}, "
                   f"stall_m {x.get('stall_m', '-')}, stall_e {x.get('stall_e', '-')}, float_m {x.get('float_m', '-')}")
+    try:                                    # eco payback / BP:eco from the [LED] spend rows (knowledge/tracking_log.md #1)
+        import ledger_report as LR
+        for t in (0, 1):
+            al = LR.alloc_windows(LR.parse_lines((r.get("bot_echo") or {}).get(str(t)) or [])["spend"])
+            if al:
+                print(f"   {names[t]}: eco payback {LR.alloc_text(al)}")
+    except Exception as ex:
+        print(f"   (eco payback: {ex!r})")
 
 
 if __name__ == "__main__":

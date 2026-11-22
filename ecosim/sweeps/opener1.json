@@ -1,0 +1,60 @@
+{
+ "tag": "opener",
+ "seeds": "1-4",
+ "minutes": 6,
+ "base": {
+  "bot": "candidates/CORE_v4",
+  "vacuum": false
+ },
+ "variants": {
+  "m2w2_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m2w2_lab"
+    }
+   }
+  },
+  "m2w1_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m2w1_lab"
+    }
+   }
+  },
+  "m2w0_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m2w0_lab"
+    }
+   }
+  },
+  "m2w3_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m2w3_lab"
+    }
+   }
+  },
+  "w1_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/w1_lab"
+    }
+   }
+  },
+  "m1w1_lab": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m1w1_lab"
+    }
+   }
+  },
+  "m2w2_lab_nano": {
+   "set": {
+    "macro": {
+     "STARTER_BP": "opener_sweep/m2w2_lab_nano"
+    }
+   }
+  }
+ }
+}

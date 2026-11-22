@@ -1,0 +1,113 @@
+{
+ "tag": "leap2",
+ "seeds": "1-4",
+ "minutes": 20,
+ "base": {
+  "bot": "candidates/CORE_v4",
+  "vacuum": false
+ },
+ "variants": {
+  "none": {
+   "set": {
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  },
+  "i300": {
+   "set": {
+    "line_transition": {
+     "NC_LEAP": {
+      "FRONTS": 4,
+      "FRONT_S": 20,
+      "CREW": 3,
+      "TRANSPORTS": 2,
+      "HOP_AT": 0.5,
+      "FILL": {
+       "income": 300
+      }
+     }
+    },
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  },
+  "i200": {
+   "set": {
+    "line_transition": {
+     "NC_LEAP": {
+      "FRONTS": 4,
+      "FRONT_S": 20,
+      "CREW": 3,
+      "TRANSPORTS": 2,
+      "HOP_AT": 0.5,
+      "FILL": {
+       "income": 200
+      }
+     }
+    },
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  },
+  "i300_f6": {
+   "set": {
+    "line_transition": {
+     "NC_LEAP": {
+      "FRONTS": 6,
+      "FRONT_S": 20,
+      "CREW": 3,
+      "TRANSPORTS": 2,
+      "HOP_AT": 0.5,
+      "FILL": {
+       "income": 300
+      }
+     }
+    },
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  },
+  "i300_s5": {
+   "set": {
+    "line_transition": {
+     "NC_LEAP": {
+      "FRONTS": 4,
+      "FRONT_S": 5,
+      "CREW": 3,
+      "TRANSPORTS": 2,
+      "HOP_AT": 0.5,
+      "FILL": {
+       "income": 300
+      }
+     }
+    },
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  },
+  "i200_f6": {
+   "set": {
+    "line_transition": {
+     "NC_LEAP": {
+      "FRONTS": 6,
+      "FRONT_S": 20,
+      "CREW": 3,
+      "TRANSPORTS": 2,
+      "HOP_AT": 0.5,
+      "FILL": {
+       "income": 200
+      }
+     }
+    },
+    "macro": {
+     "ARMY_SHARE_FIXED": 0.7
+    }
+   }
+  }
+ }
+}

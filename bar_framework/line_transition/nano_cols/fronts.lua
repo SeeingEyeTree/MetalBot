@@ -63,7 +63,7 @@ function M.Install(X)
         local mi, ei = Income(res)
         local b = EBank(res)
         if b < 0.10 then return true elseif b > 0.90 then return false end
-        return ei + nc.run.wind * 24 * WindE() < T.CFG.NC_E_RATIO_T1 * (mi + nc.run.mex * M_MEX)
+        return ei + nc.run.wind * (nc.L.windN or 24) * WindE() < T.CFG.NC_E_RATIO_T1 * (mi + nc.run.mex * M_MEX)
     end
 
     -- T2, a new block: leave an energy gap?  The FUTURE income counts every T1 mex block as mohos, every wind block and gap as an energy block.
@@ -82,7 +82,7 @@ function M.Install(X)
         local b = EBank(res)
         if b < 0.10 then return true elseif b > 0.90 then return false end
         local eb = EnergyBlockE(T)
-        return ei + nc.run.energy * eb - nc.run.windOut * 24 * WindE() < T.CFG.NC_E_RATIO * (mi + nc.run.moho * (M_MOHO - M_MEX))
+        return ei + nc.run.energy * eb - nc.run.windOut * (nc.L.windN or 24) * WindE() < T.CFG.NC_E_RATIO * (mi + nc.run.moho * (M_MOHO - M_MEX))
     end
 
     local function Budget(T)
@@ -162,6 +162,7 @@ function M.Install(X)
             local ahead = K.NC_NANO_AHEAD
             if ahead and math.floor(f.step / 4) > BuildReach(nc, f.col, f.dir) + ahead then return nil end
             local ferried = nc.ferryRows[f.col .. ":" .. q]       -- a ferried line nano stands there (nano_cols/ferry.lua frees the row later)
+                            or (nc.radarRows and nc.radarRows[f.col .. ":" .. q])     -- NC_RADAR: the block's radar stands in this row (kept for good)
             if PatternOn(T, q) and not ferried then return q end
             if not ferried then f.skipped[#f.skipped + 1] = q end
             f.step = f.step + 1
@@ -183,7 +184,9 @@ function M.Install(X)
             Spring.Echo(string.format("[NC] %s build front %d%s reached the map edge (%d blocks)", Clock(T.frame), f.col, f.dir > 0 and "+" or "-", f.step))
             return nil
         end
-        if f.step > NanoReach(nc, f.col, f.dir) + T.CFG.NC_BUILD_LEAD then return nil end
+        local reach = X.NcLeapReach and X.NcLeapReach(T, nc, f)            -- NC_LEAP (nano_cols/crews.lua): the front's crew paces it
+        if reach == nil then reach = NanoReach(nc, f.col, f.dir) end
+        if f.step > reach + T.CFG.NC_BUILD_LEAD then return nil end
         return r
     end
 
@@ -207,6 +210,12 @@ function M.Install(X)
     local function Startable(T, nc, f)
         local cap = (f.kind == "retro" and T.CFG.NC_RETRO_CONS_PER_FRONT or T.CFG.NC_CONS_PER_FRONT)
         if f.kind ~= "retro" and #f.redo > 0 then cap = math.max(cap, T.CFG.NC_REDO_CONS_PER_FRONT or 0) end   -- rebuilding after losses: more cons
+        local crews = X.NcLeapCrews and X.NcLeapCrews(nc)                -- NC_LEAP: no nano rows, one con a front, crews pace the fronts
+        if crews and f.kind == "nano" then return false end
+        if crews and f.kind == "build" then
+            local v = X.NcLeapStartable(T, nc, f)
+            if v ~= nil then return v end
+        end
         if f.active >= cap then return false end
         if f.kind == "nano" then
             if #f.redo > 0 then return true end
@@ -216,7 +225,7 @@ function M.Install(X)
             if #f.redo > 0 and RedoReady(T, nc, f.redo[1]) then return true end
             if f.later and #f.later > 0 and LaterPick(T, nc, f, nc.plan) then return true end
             -- NC_BUILD_EARLY_MAX: while the block has few nanos only this many block sessions run at once, so the nano fronts keep most cons
-            local early = T.CFG.NC_BUILD_AFTER_NANOS and nc.nanoN < (T.CFG.NC_BUILD_EARLY_NANOS or 12)
+            local early = T.CFG.NC_BUILD_AFTER_NANOS and nc.nanoN < (T.CFG.NC_BUILD_EARLY_NANOS or 12) and not crews
             if early then
                 local act = 0
                 for _, g in ipairs(nc.fronts) do if g.kind == "build" then act = act + g.active end end
@@ -384,7 +393,12 @@ function M.Install(X)
                 b = { j = f.col, r = r, kind = kind, state = "t1" }
                 nc.blocks[BlockKey(f.col, r)] = b
                 f.step = f.step + 1
-                if kind == "lab" then nc.labsPlanned = nc.labsPlanned + #LAYOUT.SPEC.lab end
+                if kind == "lab" then
+                    -- NC_LAB_ONE_FIRST (user 2026-11-21: "it should wait to make the second t2 air lab ... you only need one for a bit"): a lab block holds
+                    -- one lab unless two are wanted now
+                    b.one = T.CFG.NC_LAB_ONE_FIRST and (LabsWanted(T, nc, res) - nc.labsPlanned) < 2 or nil
+                    nc.labsPlanned = nc.labsPlanned + (b.one and 1 or #LAYOUT.SPEC.lab)
+                end
                 if kind ~= "gap" then break end
                 -- an energy gap: nothing to build now (a T2 con fills it), the front moves on
                 b.state = "t1done"
@@ -396,7 +410,7 @@ function M.Install(X)
             if not b then return false end
         end
         b.state = "t1"
-        local items = nc.L.BlockItems(b.kind, b.j, b.r)
+        local items = nc.L.BlockItems((b.kind == "lab" and b.one) and "lab1" or b.kind, b.j, b.r)
         local cx, cz = nc.L.BlockCenter(b.j, b.r)
         local st = NewSession(T, conID, items, cx, cz)
         st.nc = { front = f, kind = "build", block = b }
@@ -467,7 +481,7 @@ function M.Install(X)
         if not pick then return false end
         local st
         if kind == "nano" then st = StartNano(T, nc, pick, conID)
-        elseif kind == "build" then st = StartBuild(T, nc, pick, conID, res)
+        elseif kind == "build" then st = (X.NcLeapStartCrew and X.NcLeapStartCrew(T, nc, pick, conID)) or StartBuild(T, nc, pick, conID, res)
         else st = StartRetro(T, nc, pick, conID, res) end
         if not st then return false end
         pick.active = pick.active + 1
@@ -487,6 +501,7 @@ function M.Install(X)
         if not (nc and info) then return end
         local f = info.front
         f.active = math.max(0, f.active - 1)
+        if X.NcLeapSessionDone and X.NcLeapSessionDone(T, nc, st) then return end     -- a crew nano session (nano_cols/crews.lua)
         local ok = Complete(st)
         if info.kind == "nano" then
             local key = f.col .. ":" .. info.q
@@ -621,7 +636,7 @@ function M.Install(X)
             if ci > 1 and best and best.name == "away" and best.L.nc == K.NC_NANO_COLS and best.room >= K.NC_MIN_ROOM then break end
             for n = K.NC_NANO_COLS, 1, -1 do
                 local L = LAYOUT.New({ ox = cnd.ox, oz = cnd.oz, ux = cnd.ux, uz = cnd.uz, vx = cnd.vx, vz = cnd.vz, nc = n,
-                                       mapX = T.L.mapX, mapZ = T.L.mapZ, margin = K.NC_MARGIN })
+                                       mapX = T.L.mapX, mapZ = T.L.mapZ, margin = K.NC_MARGIN, windRowGap = K.NC_WIND_ROWGAP })
                 L.RowOK = MakeRowOK(T, L)
                 local up, down = 0, 0
                 if L.RowOK(0) then up, down = Room(L, 30) end
@@ -665,7 +680,7 @@ function M.Install(X)
             if a.dir ~= b.dir then return a.dir > b.dir end
             return a.col < b.col
         end)
-        X.NcFerryOpen(T, nc, frame)
+        if not (X.NcLeapOpen and X.NcLeapOpen(T, nc, frame)) then X.NcFerryOpen(T, nc, frame) end     -- NC_LEAP: crews instead of the ferry
         local up, down = Room(L, 200)
         local cx, cz = L.World(0, L.width)
         Spring.Echo(string.format("[NC] %s layout (%s side): %d nano + %d building columns, %d wide, origin (%d, %d) along (%d, %d), across (%d, %d) to (%d, %d); room %d block rows up, %d down; unit budget %d",
@@ -765,6 +780,7 @@ function M.Install(X)
         if frame % 60 == 0 then nc.ecoUnits, nc.added = CountEcoUnits(T), 0 end
         X.UpdateNcHelpers(T, frame)
         X.NcFerryUpdate(T, nc, frame)
+        if X.NcLeapUpdate then X.NcLeapUpdate(T, nc, frame, res) end
         X.NcRecover(T, nc, frame, res)
         -- NC_CON_LAB: the oldest T2 air lab of the block is held for T2 cons (macro_runtime's TileLabHold) while the retro fronts want cons;
         -- the other labs are free for the lab controller (raid Wasps, the defence floor)
@@ -850,8 +866,8 @@ function M.Install(X)
                 nc.labIDs[unitID] = { x = x, z = z }
             end
         end
-        NcNanoFinished(T, nc, unitID, defID, x, z)
         X.NcFerryUnitFinished(T, nc, unitID, defID)
+        if not (X.NcLeapUnitFinished and X.NcLeapUnitFinished(T, nc, unitID, defID)) then NcNanoFinished(T, nc, unitID, defID, x, z) end
         X.NcRecoverUnitFinished(T, nc, unitID, defID, x, z)
     end
 
@@ -860,6 +876,7 @@ function M.Install(X)
         if not nc or nc.off then return end
         if nc.labIDs then nc.labIDs[unitID] = nil end
         NcNanoDestroyed(T, nc, unitID)
+        if X.NcLeapDestroyed then X.NcLeapDestroyed(T, nc, unitID) end
     end
 
     -- con_broker jobs (registered by line_transition's RegisterJobs; nothing is registered without NANO_COLS)
@@ -892,6 +909,7 @@ function M.Install(X)
         -- outranks the nano job (72), within NC_BUILD_EARLY_MAX sessions until the block has NC_BUILD_EARLY_NANOS nanos
         AddJob(T, cb, "build", function()
             local after, nc = T.CFG.NC_BUILD_AFTER_NANOS, T.nc
+            if nc and X.NcLeapCrews and X.NcLeapCrews(nc) then return 74 end      -- NC_LEAP: the crews' fronts are the block's only T1 work
             return (after and nc and nc.nanoN >= after) and 74 or 70
         end, "t1")
     end
@@ -899,6 +917,72 @@ function M.Install(X)
         if not T.CFG.NANO_COLS then return end
         T.ncSessions = T.ncSessions or { nano = {}, build = {}, retro = {} }
         AddJob(T, cb, "retro", 50, "t2", function(frame, res) RetroProduce(T, frame, res) end)
+    end
+
+    -- NC_RADAR (user 2026-11-09, off by default: "I was seeing raids get closer than they should just because there was not radar coverage"): once
+    -- NC_RADAR_AFTER ferried nanos stand in the block (nano_cols/ferry.lua), the next free T1 con builds a radar tower in the free side slot of the
+    -- first ferried nano's row (48 from it: the nano assists); that row stays the radar's (the nano front skips it).  Rebuilt when it dies
+    -- (NC_RADAR_RETRY after a failed try).  Job "ncradar", prio NC_RADAR_PRIO (over the block's nano / build jobs).  [NC] radar rows.
+    local function RadarDef() return Def("radar") end
+    local function RadarStands(nc)
+        local ud, s = RadarDef(), nc.radarSpot
+        if not (ud and s) then return false end
+        for _, uid in ipairs(Spring.GetUnitsInCylinder(s.x, s.z, 40) or {}) do
+            if Spring.GetUnitDefID(uid) == ud.id then return true end      -- finished or being built
+        end
+        return false
+    end
+    local function RadarWant(T)
+        local nc = T.nc
+        if not nc or nc.off or nc.radarRun or not RadarDef() then return 0 end
+        if not nc.radarSpot and X.NcLeapCrews and X.NcLeapCrews(nc) then
+            local s = X.NcLeapRadarSpot(T, nc)                              -- NC_LEAP: beside the first crew that stands
+            if not s then return 0 end
+            nc.radarSpot = s
+            nc.radarRows = nc.radarRows or {}
+            nc.radarRows[s.i .. ":" .. s.q] = true
+            Echo(T, "radar: a crew stands -- a radar tower goes behind it at (%d,%d), nano column %d row %d", s.x, s.z, s.i, s.q)
+        end
+        if not nc.radarSpot then
+            local fe, placed, first = nc.ferry, 0, nil
+            for _, it in ipairs((fe and fe.items) or {}) do
+                if it.state == "placed" and Spring.GetUnitDefID(it.unit) then placed = placed + 1; first = first or it end
+            end
+            if placed < (T.CFG.NC_RADAR_AFTER or 2) then return 0 end
+            local slot = nc.L.NanoItems(first.i, first.q)[1]
+            nc.radarSpot = { x = slot.x, z = slot.z, i = first.i, q = first.q }
+            nc.radarRows = nc.radarRows or {}
+            nc.radarRows[first.i .. ":" .. first.q] = true
+            Echo(T, "radar: %d ferried nanos stand -- a radar tower goes beside them at (%d,%d), nano column %d row %d", placed, slot.x, slot.z, first.i, first.q)
+        end
+        if (T.frame or 0) < (nc.radarRetryF or 0) or RadarStands(nc) then return 0 end
+        return 1
+    end
+    X.jobs.ncradar = function(T, cb)
+        if not (T.CFG.NANO_COLS and T.CFG.NC_RADAR) then return end
+        T.ncSessions = T.ncSessions or { nano = {}, build = {}, retro = {} }
+        T.ncSessions.radar = T.ncSessions.radar or {}
+        CB.AddJob(cb, { name = "ncradar", section = "nanocols", prio = T.CFG.NC_RADAR_PRIO or 78, tier = "t1", useReserve = true,
+            sessions = T.ncSessions.radar,
+            want = function() return RadarWant(T) end,
+            near = function() local s = T.nc and T.nc.radarSpot; if s then return s.x, s.z end end,
+            start = function(id, frame)
+                local nc, s = T.nc, T.nc and T.nc.radarSpot
+                if not (nc and s) then return false end
+                local st = NewSession(T, id, { { role = "radar", x = s.x, z = s.z } }, s.x, s.z)
+                nc.radarRun = true
+                Echo(T, "radar: con %d builds the block's radar tower", id)
+                return st
+            end,
+            onDone = function(st)
+                local nc = T.nc
+                if nc then
+                    nc.radarRun = false
+                    if Complete(st) then Echo(T, "radar: built")
+                    else nc.radarRetryF = (T.frame or 0) + (T.CFG.NC_RADAR_RETRY or 900); Echo(T, "radar: not finished -- tried again later") end
+                end
+                if st.builderID and Spring.GetUnitDefID(st.builderID) then CB.Release(cb, st.builderID) end
+            end })
     end
 
     -- HELPERS (the "nchelp" job): free T1 cons guard the builders of the block's sessions -- NC_HELP_NANO per nano row (a lone air con
@@ -913,6 +997,7 @@ function M.Install(X)
         for _, st in pairs(nc.helpers) do have[st] = (have[st] or 0) + 1 end
         for _, kind in ipairs({ "nano", "build", "retro" }) do
             local per = (kind == "nano" and K.NC_HELP_NANO) or (kind == "build" and K.NC_HELP_BUILD) or K.NC_HELP_RETRO
+            if kind ~= "retro" and X.NcLeapCrews and X.NcLeapCrews(nc) then per = 0 end     -- NC_LEAP: one air con a front, no guards
             for _, st in ipairs(T.ncSessions[kind]) do
                 if not st.done and st.builderID and Spring.GetUnitDefID(st.builderID) then
                     local open = per - (have[st] or 0)

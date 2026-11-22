@@ -155,7 +155,7 @@ function M.Install(X)
         local upkeep = mohos * Upkeep("moho") + mexes * Upkeep("mex")
         local eNeed = R * mFut + upkeep
         local eb = EnergyBlockE(T)
-        local windBlock = n.wind * WindE()
+        local windBlock = (nc.L.windN or n.wind) * WindE()
         local eFut = ei + FW * (run.wind * windBlock + run.energy * eb - run.windOut * windBlock) + W * c.gap * eb
         local short = (eNeed - eFut) / math.max(1, eNeed)
         -- the banks

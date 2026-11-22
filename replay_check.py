@@ -77,6 +77,10 @@ end
 
 
 def find_engine():
+    # METALBOT_ENGINE_EXE = a spring-headless.exe outside BAR's engine folder (a custom build under test; never auto-picked)
+    override = os.environ.get("METALBOT_ENGINE_EXE")
+    if override:
+        return Path(override)
     d = BAR_DATA_DIR / "engine"
     c = sorted(d.rglob("spring-headless.exe"), key=lambda p: str(p.parent), reverse=True)
     if not c:

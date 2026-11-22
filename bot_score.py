@@ -194,6 +194,18 @@ def army_value(st):
     return val, f"{mv:.0f} metal + {ev:.0f} energy ({src}) at {hp * 100:.0f}% hp"
 
 
+@signal("army_strength", "materiel", "report", "metal")
+def army_strength(st):
+    """Report only (2026-11-20): the army's combat-strength worth from the tracker's army row (cs_g / cs_a:
+    bar_framework/combat_strength.lua, arena-fitted, cost x strength index x hp; a median unit is worth its cost).
+    Shown beside army_value; not part of phi."""
+    g = st.get("army", "cs_g")
+    if g is None:
+        return None
+    a = st.get("army", "cs_a", default=0)
+    return g, f"vs ground {g:.0f}, vs air {a:.0f} (combat_strength worth at current hp)"
+
+
 @signal("defense_value", "materiel", "add", "metal")
 def defense_value(st):
     """Static defences at metal + energy/70 (weighted below 1 in config: they cannot move)."""

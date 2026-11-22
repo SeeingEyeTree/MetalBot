@@ -77,6 +77,55 @@ def newest_log():
 
 # ── summaries ─────────────────────────────────────────────────────────────────
 
+# BUILD-POWER ALLOCATION (user 2026-11-21; knowledge/tracking_log.md #1).  The nano-column block over-built build power -- its nanos spent more
+# BP building more nanos than building eco -- and nothing flagged it.  Per window of the spend rows:
+#   payback_s = metal into eco + into build power / income gained (s; lower is better; None = no gain)
+#   bp_eco    = metal into build power / metal into eco
+# Build power = nanos + constructors (ledger_logger's whitelist: to_bp_nano + to_bp_con, 2026-11-22); labs and decoy commanders are reported
+# apart (to_bp_lab + to_bp_decoy) -- they are production (the sink's decoys build Dragons), and a T2 switch puts 2-3k metal into each lab.  Logs from before the split only have to_bp (labs and rez bots included):
+# those windows are marked "(all bp)" and read higher.  Income gain is EXTRACTION gain: m_inc - m_reclaim (reclaim is a temporary boost).
+# Thresholds are first guesses between the old and new block start (eco_sim 5-8 min: payback 123 vs 91 s, bp_eco 1.6 vs 1.2).
+ALLOC_WINDOWS = ((5, 8), (8, 11), (11, 14))
+ALLOC_FLAG_WINDOWS = ((5, 8), (8, 11))
+ALLOC_PAYBACK_MAX = 110
+ALLOC_BP_ECO_MAX = 1.4
+
+
+def alloc_windows(rows, windows=ALLOC_WINDOWS):
+    """[{lo, hi, eco, bp, gain, payback_s, bp_eco, flag}] from [LED] spend rows (dicts with t, m_inc, to_eco, to_bp)."""
+    out = []
+    for lo, hi in windows:
+        w = [r for r in rows if lo * 60 < r.get("t", -1) <= hi * 60]
+        before = [r for r in rows if r.get("t", -1) <= lo * 60]
+        if len(w) < 0.8 * (hi - lo) * 60 / SPEND_SECONDS:      # a window with missing rows (a partial log) would read nonsense
+            continue
+        if sum(r.get("explained", 0) for r in w) < 0.5 * sum(r.get("m_pull", 0) for r in w):
+            continue                                            # the ledger could not say where the metal went (explained=0: some replay rebuilds)
+        split = all("to_bp_nano" in r for r in w)
+        eco = sum(r.get("to_eco", 0) for r in w) * SPEND_SECONDS
+        bp = sum((r.get("to_bp_nano", 0) + r.get("to_bp_con", 0)) if split else r.get("to_bp", 0) for r in w) * SPEND_SECONDS
+        labs = sum(r.get("to_bp_lab", 0) + r.get("to_bp_decoy", 0) for r in w) * SPEND_SECONDS if split else None
+        recl = sum(r.get("m_reclaim", 0) for r in w) * SPEND_SECONDS
+        def extract(r): return r.get("m_inc", 0) - r.get("m_reclaim", 0)
+        gain = extract(w[-1]) - (extract(before[-1]) if before else 0)
+        pay = (eco + bp) / gain if gain > 1 else None
+        ratio = bp / max(eco, 1)
+        # the flag is the BP:eco ratio; payback is evidence only (a low income gain can also mean eco was lost in a fight: BM_akumar6 8-11 min
+        # 2026-11-21 had payback 222 s at a normal BP:eco 1.12)
+        flag = (lo, hi) in ALLOC_FLAG_WINDOWS and ratio > ALLOC_BP_ECO_MAX
+        out.append({"lo": lo, "hi": hi, "eco": eco, "bp": bp, "labs": labs, "reclaim": recl, "split": split, "gain": gain,
+                    "payback_s": pay, "bp_eco": ratio, "flag": flag})
+    return out
+
+
+def alloc_text(al):
+    def one(a):
+        extra = ("labs+decoys %.1fk, " % (a["labs"] / 1000) if a["labs"] is not None else "(all bp) ") + ("reclaim %.1fk" % (a["reclaim"] / 1000))
+        return "%d-%d min %s s (BP:eco %.2f; %s)%s" % (a["lo"], a["hi"], "%.0f" % a["payback_s"] if a["payback_s"] else "inf",
+                                                      a["bp_eco"], extra, " !" if a["flag"] else "")
+    return "  ".join(one(a) for a in al)
+
+
 def summarize_spend(rows):
     if not rows:
         return None
@@ -99,6 +148,7 @@ def summarize_spend(rows):
         "unexplained": sum(r.get("unexplained", 0) for r in rows) * SPEND_SECONDS,
         "idle_lab_rows": sum(1 for r in rows if r.get("labs_idle", 0) > 0),
         "last_t": rows[-1].get("t", 0),
+        "alloc": alloc_windows(rows),
     }
 
 
@@ -168,6 +218,13 @@ def gaps(spend, fight, scout):
         elif fight["future_killed"] < fight["future_lost"]:
             g.append((fight["future_lost"] - fight["future_killed"], "won the army trade but lost more eco+bp (%.0fk) than we killed (%.0fk)" % (
                 fight["future_lost"] / 1000, fight["future_killed"] / 1000)))
+    for a in (spend or {}).get("alloc") or []:
+        if a["flag"]:
+            over = max(0.0, a["bp"] - a["eco"]) or (a["eco"] + a["bp"])
+            g.append((over, "build power over-built for the eco it builds, %d-%d min: BP:eco %.2f (> %.1f), eco payback %s s -- "
+                      "%.0fk into BP, %.0fk into eco, income +%.0f" % (a["lo"], a["hi"], a["bp_eco"], ALLOC_BP_ECO_MAX,
+                      "%.0f" % a["payback_s"] if a["payback_s"] else "inf", a["bp"] / 1000, a["eco"] / 1000, a["gain"])))
+            break
     if scout and scout["surprises"]:
         g.append((scout["surprise_rate"] * 1000, "%d of %d arrival waves were surprises (lead < 5 s); median lead %.0f s, seen at %.0f elmos" % (
             scout["surprises"], scout["waves"], scout["median_lead_s"], scout["median_seen_d"])))
@@ -196,6 +253,8 @@ def text_report(name, data, s):
             k(sp["unspent"]), k(sp["unexplained"]), 100 * sp["peak_bank"]))
         tot = max(1.0, sum(sp["by_kind"].values()))
         out.append("  metal went into: " + ", ".join("%s %.0f%%" % (kk, 100 * v / tot) for kk, v in sorted(sp["by_kind"].items(), key=lambda kv: -kv[1]) if v > 0))
+        if sp.get("alloc"):
+            out.append("  eco payback (BP:eco): " + alloc_text(sp["alloc"]))
         out.append("  not spending, by reason: " + (", ".join("%s %s (%d rows)" % (w, k(v), sp["why_rows"].get(w, 0))
                    for w, v in sorted(sp["unspent_by_reason"].items(), key=lambda kv: -kv[1])) or "none"))
         # a coarse timeline: every 5th row

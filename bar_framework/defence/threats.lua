@@ -26,6 +26,12 @@ M.CFG = {
     -- ... except these, which count 0 (user 2026-11-08: "count incisors as zero.  They can shoot air but not well and if there are ground targets they
     -- will shoot that before the air anyway")
     ZERO_AA     = { corgator = true },
+    -- FORT_R (2026-11-19, death ledger: the borrowed army (COVER) lost 30-60k in a game attacking the enemy's proxy base -- its Pounders,
+    -- Tzars and static defences -- because a threat is valued by its mobile units only and the line pushes until contact): known enemy armed
+    -- static within FORT_R of a threat makes it FORTIFIED; the line stops FORT_GAP outside the static's reach and does not chase into it
+    -- (defence/army.lua Mode: contact alone is no fight).  nil = off.
+    FORT_R      = false,
+    FORT_GAP    = 150,
 }
 
 local function Dist(ax, az, bx, bz) local dx, dz = ax - bx, az - bz; return math.sqrt(dx * dx + dz * dz) end
@@ -39,6 +45,7 @@ function M.New(o)
     local myAllyID = o.allyID
     local TH = { cfg = C }
     local hist, old, nextId = {}, {}, 1
+    local fortLogged = {}
 
     local function Value(defID)
         local d = UnitDefs[defID]
@@ -178,6 +185,33 @@ function M.New(o)
         t.pushD = t.pushD or C.LINE_OFF
         local maxPush = math.max(C.LINE_OFF, t.dEco - C.CONTACT_GAP)
         if t.pushD > maxPush then t.pushD = maxPush end
+        t.fortV, t.fortMax = nil, nil
+        if C.FORT_R and EI and EI.Records then
+            local fv, keep = 0, nil
+            for _, rec in pairs(EI.Records()) do
+                local c = rec.c
+                if c and c.armed and not c.mobile and c.hitsGnd and (c.range or 0) >= 300
+                   and (t.x - rec.x) ^ 2 + (t.z - rec.z) ^ 2 <= C.FORT_R ^ 2 then
+                    fv = fv + (c.value or 0)
+                    -- the farthest the line may go out along the threat's approach: the static's reach + FORT_GAP short of it
+                    local along = (rec.x - t.ex) * t.ux + (rec.z - t.ez) * t.uz
+                    local lim = along - c.range - C.FORT_GAP
+                    if not keep or lim < keep then keep = lim end
+                end
+            end
+            if fv > 0 then
+                t.fortV = fv
+                if not fortLogged[t.id] then
+                    fortLogged[t.id] = true
+                    Spring.Echo(string.format("[DEF] threat #%d at %d,%d (value %d) is FORTIFIED: enemy static %d within %d -- the line stops at %d of %d",
+                        t.id, t.x, t.z, t.v, fv, C.FORT_R, keep or -1, t.dEco))
+                end
+                if keep then
+                    t.fortMax = math.max(keep, 150)
+                    if t.pushD > t.fortMax then t.pushD = t.fortMax end
+                end
+            end
+        end
         t.px, t.pz = MM.Clamp(t.ex + t.ux * t.pushD, t.ez + t.uz * t.pushD, 100)
         t.need = C.COVER_MULT * t.v
     end

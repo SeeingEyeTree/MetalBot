@@ -96,7 +96,7 @@ function M.Install(X)
         local td = TransportDef()
         if not fe or not td or defID ~= td.id or #fe.tids >= (T.CFG.NC_FERRY_TRANSPORTS or 1) then return end
         fe.tids[#fe.tids + 1] = unitID
-        if T.WG then T.WG.NcFerryTids = fe.tids end       -- air_lift.lua leaves these to the ferry
+        if X.NcPublishTids then X.NcPublishTids(T, nc) elseif T.WG then T.WG.NcFerryTids = fe.tids end       -- air_lift.lua leaves these to the ferry (and the crews')
         fe.ordered = math.max(0, fe.ordered - 1)
         Spring.GiveOrderToUnit(unitID, AT.CMD_STOP, {}, {})
         Echo(T, "transport %d ready", unitID)
@@ -105,6 +105,7 @@ function M.Install(X)
     -- the row a ferried nano stood on goes back to its nano front: built now if the pattern wants it, else left for the T2 fill
     local function FreeRow(T, nc, it)
         nc.ferryRows[it.i .. ":" .. it.q] = nil
+        if nc.radarRows and nc.radarRows[it.i .. ":" .. it.q] then return end     -- NC_RADAR: the block's radar keeps this row
         local f = nc.fk["nano:" .. it.i .. ":" .. it.dir]
         if not f then return end
         local p = T.CFG.NC_NANO_PATTERN or "1"
@@ -159,7 +160,7 @@ function M.Install(X)
         end
         if alldone then
             fe.done = true
-            if T.WG then T.WG.NcFerryTids = nil end           -- its transports are free for air_lift.lua
+            if X.NcPublishTids then X.NcPublishTids(T, nc) elseif T.WG then T.WG.NcFerryTids = nil end           -- its transports are free for air_lift.lua
             Echo(T, "done (the nanos are back on the line)")
             return
         end

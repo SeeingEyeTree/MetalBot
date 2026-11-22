@@ -494,9 +494,9 @@ PROFILE = False      # --profile: the shim times every callin of every wrapped w
                      # functions (LOS lookups), other_engine_ms = every other engine call; timer overhead calibrated out)
 
 
-def wrap(content: str, team: int, suffix: str, bot: bool = True) -> str:
+def wrap(content: str, team: int, suffix: str, bot: bool = True, bot_name: str = None) -> str:
     """A widget's code wrapped for team `team`. Bot files also get patch_team, exactly as in a normal match."""
-    body = bt.patch_team(content, team, suffix) if bot else rename(content, suffix)
+    body = bt.patch_team(content, team, suffix, bot_name) if bot else rename(content, suffix)
     return SHIM_HEAD.replace("__T__", str(team)).replace("__PROF__", "true" if PROFILE else "false") + body + SHIM_TAIL
 
 
@@ -655,7 +655,7 @@ def setup(write_dir: Path, bot_files: "tuple[list, list]", game_end_target: int,
         for lua_file in bot_files[team]:
             content = lua_file.read_text(encoding="utf-8")
             wname = f"{bt.extract_widget_name(content, lua_file.stem)} {suffix}"
-            put(f"bot_{suffix.lower()}_{lua_file.name}", wrap(content, team, suffix), wname)
+            put(f"bot_{suffix.lower()}_{lua_file.name}", wrap(content, team, suffix, bot_name=lua_file.parent.name), wname)
             print(f"  [{suffix}] {lua_file.name} -> \"{wname}\"")
 
     stock = read_game_files([f"luaui/widgets/{n}" for n in STOCK_WIDGETS])

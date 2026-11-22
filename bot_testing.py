@@ -586,6 +586,10 @@ def make_game_end_widget(target_secs: int, do_selfd: bool,
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def find_engine(exe_name: str = "spring-headless.exe") -> Path:
+    # METALBOT_ENGINE_EXE = a custom spring-headless build kept OUTSIDE BAR's engine folder, so it is never picked by default
+    override = os.environ.get("METALBOT_ENGINE_EXE")
+    if override and exe_name == "spring-headless.exe":
+        return Path(override)
     if sys.platform != "win32":
         exe_name = exe_name.replace(".exe", "")
     d = BAR_DATA_DIR / "engine"
@@ -610,9 +614,11 @@ def get_game_type() -> str:
     return "byar:test"
 
 
-def patch_team(content: str, team_id: int, suffix: str) -> str:
+def patch_team(content: str, team_id: int, suffix: str, bot_name: str = None) -> str:
     """
     Patch a widget file so it controls the given team.
+    bot_name (the bot's folder name): published as WG.MetalBotFolder, so the bot's on-map name ping (macro_runtime PING_NAME_FRAME)
+    says which folder plays even when two copies share a NAME (user 2026-11-09).
 
     Renames the widget (appends suffix), replaces all local alias captures of
     Spring.GetMyTeamID / Spring.GetMyAllyTeamID with hardcoded functions, and
@@ -641,6 +647,8 @@ def patch_team(content: str, team_id: int, suffix: str) -> str:
     )
     content = re.sub(r'Spring\.GetMyAllyTeamID\(\)', str(team_id), content)
     content = re.sub(r'Spring\.GetMyTeamID\(\)',    str(team_id), content)
+    if bot_name:
+        content = 'if WG then WG.MetalBotFolder = "%s" end   -- added by the harness (patch_team)\n' % bot_name.replace('"', '') + content
     return content
 
 
@@ -798,7 +806,7 @@ def setup_player(write_dir: Path, bot_files: list, team_id: int, suffix: str,
         content    = lua_file.read_text(encoding="utf-8")
         orig_name  = extract_widget_name(content, lua_file.stem)
         wname      = f"{orig_name} {suffix}"
-        patched    = patch_team(content, team_id, suffix)
+        patched    = patch_team(content, team_id, suffix, lua_file.parent.name)
         dest_name  = f"bot_{suffix.lower()}_{lua_file.name}"
         (widgets_dir / dest_name).write_text(patched, encoding="utf-8")
         skip.add(dest_name)
@@ -1136,7 +1144,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]")   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:

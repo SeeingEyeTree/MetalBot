@@ -14,6 +14,8 @@
 --   group  = { cfg = <merged tunables>, list = { {uid, x, z, v, def, hp}, ... }, cx, cz, value }
 --   claimed: nil/false = this behaviour did not act, so the next behaviour in the unit's list may;
 --            true = it acted for the whole group; { [uid]=true } = it acted for those units.
+--   cfg.period (optional, frames; 2026-11-09): the behaviour also runs between the caller's normal ticks, on frame % period == 0
+--            (the caller passes fastOnly = true on those frames: only first-in-list behaviours with a period run, no fall-through).
 --
 -- Assign(uid, "kite", {step = 400})            one behaviour, tunables overridden for this unit
 -- Assign(uid, {"kite", "advance"}, {kite = {step = 400}})   a stack: the first behaviour that claims the unit wins
@@ -113,6 +115,7 @@ function H:Assign(uid, names, over)
             a.names[#a.names + 1] = name
             a.cfg[name] = cfg
             a.key[name] = KeyOf(over and over[name])
+            if cfg.period then self.fastAny = true end
         end
     end
     if #a.names == 0 then self.units[uid] = nil; return false end
@@ -144,11 +147,12 @@ end
 -- ── Orders ────────────────────────────────────────────────────────────────────
 
 -- One order, de-duplicated: the same command to (nearly) the same place is not repeated until the heartbeat.
-function H:Order(frame, uid, cmd, x, z, tid)
+-- gap (optional): frames before a changed order of the same kind, instead of REISSUE_GAP (demon_press: high-frequency positioning).
+function H:Order(frame, uid, cmd, x, z, tid, gap)
     local c, l = self.cfg, self.last[uid]
     if l and l.cmd == cmd and l.tid == tid then
         if frame - l.f < c.HEARTBEAT and (tid or Dist(x, z, l.x, l.z) <= c.REISSUE_EPS) then return false end
-        if not tid and frame - l.f < c.REISSUE_GAP then return false end
+        if not tid and frame - l.f < (gap or c.REISSUE_GAP) then return false end
     end
     local params = tid and { tid } or { x, (Spring.GetGroundHeight and Spring.GetGroundHeight(x, z)) or 0, z }
     if self.give then self.give(uid, cmd, params) else Spring.GiveOrderToUnit(uid, cmd, params, {}) end
@@ -190,10 +194,15 @@ end
 
 -- Run every behaviour once.  A unit goes through its list in order; once a behaviour claims it, the rest are skipped
 -- for it this tick.  Returns { [uid] = name of the behaviour that acted } (units nobody claimed are absent).
-function H:Update(frame, ctx)
+-- fastOnly: a between-ticks frame -- only units whose first behaviour has cfg.period dividing the frame (see the header).
+function H:Update(frame, ctx, fastOnly)
     local members, dead = {}, {}
-    for uid in pairs(self.units) do
-        if Spring.GetUnitDefID(uid) then
+    for uid, a in pairs(self.units) do
+        local n1 = a.names[1]
+        local p = fastOnly and n1 and a.cfg[n1].period
+        if fastOnly and not (p and frame % p == 0) then
+            -- not due on this frame
+        elseif Spring.GetUnitDefID(uid) then
             local m = Member(uid)
             if m then members[uid] = m else dead[#dead + 1] = uid end
         else
@@ -218,6 +227,7 @@ function H:Update(frame, ctx)
             end
         end
         if not any then break end
+        if fastOnly and depth > 1 then break end
         local keys = {}
         for ck in pairs(cohorts) do keys[#keys + 1] = ck end
         table.sort(keys)                                   -- deterministic order across runs

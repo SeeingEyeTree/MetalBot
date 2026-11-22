@@ -345,6 +345,12 @@ LT.CFG = {
     NC_MARGIN         = 96,            -- the block keeps this far from the map edge
     NC_MIN_ROOM       = 20,            -- block rows of room (up + down) the away side must have with all NC_NANO_COLS columns; else both ends of the line are tried too
     NC_NANO_PATTERN   = "1010",        -- the nano rows of a block (4 per block, repeating): 1 = built in T1, 0 = left for the T2 fill
+    -- NC_LEAP (user 2026-11-21, nano_cols/crews.lua; false = off): the block STARTS with leapfrog crews instead of nano columns -- FRONTS build fronts, each
+    -- one T1 air con + a crew of CREW nanos an air transport leapfrogs along (one at a time) as its blocks advance; one more front while every crew works
+    -- and the bank holds FRONT_S s of income; the columns fill as before once FILL is met ({ income = m/s } | { t2lab = true } | { t2 = true } | { frame = f }).
+    -- { FRONTS = 4, MOST_FRAC = 0.75, CREW = 3, PULL_UNTIL = 8, TRANSPORTS = 3, TRANSPORTS_MAX = 8, HOP_AT = 0.5, FILL = { income = 450 } } -- crews are filled by pulling finished
+    -- line / spine nanos (rebuilt there) until they hold PULL_UNTIL; one more front once MOST_FRAC of the crews work; transports: one per waiting hop, up to TRANSPORTS_MAX
+    NC_LEAP           = false,
     NC_FILL           = true,          -- T2: the nano fronts go back and fill the rows the pattern skipped
     NC_NANO_AHEAD     = 1,             -- block rows a nano front may run ahead of the building fronts beside it (false = no limit)
     NC_BUILD_AFTER_NANOS = nil,        -- (nil = off) once this many nanos stand the block's build job outranks its nano job (user 2026-10-30: mex / wind waited for all the nanos) ...
@@ -357,6 +363,10 @@ LT.CFG = {
     NC_MEX_TO_ENERGY  = true,          -- a retro front with energy short and no wind block / gap left turns a T1 mex block into an energy block
     NC_FERRY_NANOS    = 2,             -- line nanos an air transport carries to the middle nano column to start the block (nano_cols/ferry.lua; 0 = off) ...
     NC_FERRY_TRANSPORTS = 1,           -- ... transports made for it ...
+    NC_RADAR          = false,         -- a radar tower in the block once NC_RADAR_AFTER ferried nanos stand (nano_cols/fronts.lua "ncradar" job; user 2026-11-09) ...
+    NC_RADAR_AFTER    = 2,
+    NC_RADAR_PRIO     = 78,            -- ... con job priority (over the block's nano 72 / build 70-74 jobs) ...
+    NC_RADAR_RETRY    = 900,           -- ... frames before another try after a failed one
     NC_FERRY_RELEASE_ROWS = 8,         -- ... carried back to the line once this many nano rows stand (or at T2) ...
     NC_FERRY_REARM    = 12,            -- ... and again whenever the block is down to fewer nanos than this with nano rows to rebuild (false = once)
     NC_HELP_NANO      = 2,             -- free T1 cons that guard each nano-row builder (the "nchelp" job) ...
@@ -390,6 +400,8 @@ LT.CFG = {
     NC_T2_LAB_INCOME  = 600,           -- metal income at which the first T2 air lab block is placed (or NC_T2_LAB_CAP_FRAC of the unit budget filled) ...
     NC_T2_LAB_CAP_FRAC = 0.5,
     NC_T2_LAB_STEP    = 400,           -- ... one more per this much income above it ...
+    NC_WIND_ROWGAP    = false,         -- wind blocks with a 16-elmo gap between rows: 18 winds instead of 24, so a dying wind does not chain the block (user 2026-11-21)
+    NC_LAB_ONE_FIRST  = false,         -- a T2 lab block holds ONE lab unless two are wanted now (user 2026-11-21: one for a while, more later for fighters)
     NC_T2_LABS_MAX    = 6,             -- ... at most this many LABS (a lab block holds two; the free ones answer raids with Wasps: lab_rules' raid / defence wants)
     NC_T1_AIR_LAB = 0,                 -- (2026-11-01) >0: one T1 air lab block in the nano-col block once metal income >= this (air_lift transports, fighters; not an air-con lab)
     NC_T2_LAB_AIR_EXTRA = 0,           -- (user 2026-10-31) raidAir.active (enemy air-to-ground units near a raid): this many more labs ...
@@ -449,11 +461,11 @@ local X = { LT = LT, CB = CB, BC = BC, CH = CH, Clock = Clock, Key = Key, jobs =
 setmetatable(X, { __index = function(_, k) error("line_transition: X." .. tostring(k) .. " read before a module exported it (install order)", 2) end })
 for _, name in ipairs({ "con_orders", "grid_recovery", "grid_core", "grid_interrupts", "grid_helpers", "grid_retrofit",
                         "energy", "nano_crew", "silo", "line_recovery", "second_lab", "t2bot_lab", "rez_lab", "spam_lab", "scout_lab", "radar_ring", "line_decoy", "radar_posts", "spine_cons", "spine2",
-                        "nano_cols/nanos", "nano_cols/ferry", "nano_cols/plan", "nano_cols/fronts", "nano_cols/recovery" }) do
+                        "nano_cols/nanos", "nano_cols/ferry", "nano_cols/plan", "nano_cols/fronts", "nano_cols/crews", "nano_cols/recovery" }) do
     VFS.Include(INC .. name .. ".lua").Install(X)
 end
 local JOB_ORDER = { "silo", "consolidate", "retrofit", "lab2", "linenano", "nanocrew", "grid", "fusionhelp", "gridhelp", "radar", "spine",
-                    "ncnano", "ncbuild", "ncretro", "nchelp" }   -- registration order (the nc* jobs register only with NANO_COLS)
+                    "ncnano", "ncbuild", "ncretro", "nchelp", "ncradar" }   -- registration order (the nc* jobs register only with NANO_COLS; ncradar only with NC_RADAR)
 -- NANO_COLS replaces the mex grids: their jobs are not registered
 local NC_REPLACES = { consolidate = true, retrofit = true, nanocrew = true, grid = true, fusionhelp = true, gridhelp = true }
 
@@ -494,6 +506,11 @@ function LT.New(o)
         local c = o.LC.ROW_COLS or 16
         LINE_BOX.x1 = math.max(LINE_BOX.x1, o.LC.X0 + 64 * c + 48)
         if o.LC.ROW_BOTH then LINE_BOX.x0 = math.min(LINE_BOX.x0, o.LC.X0 - 64 * c - 48) end
+    end
+    -- LC.FAN behind rows run back from column FAN_K0: the box reaches back over them.  The rows past the enemy-facing edge are NOT
+    -- added to z1, so the spine (placed beyond z1) does not move toward the enemy; they sit behind the starter, away from it.
+    if o.LC.GROW and o.LC.FAN then
+        LINE_BOX.x0 = math.min(LINE_BOX.x0, o.LC.X0 + 64 * (o.LC.FAN_K0 - o.LC.FAN_COLS + 1) - 32 - 16)
     end
     -- Which outer lane faces the enemy (the map centre): the vehicle lab and the spine go there; the air lab and the
     -- mex grids go on the other side.  b-z outward is lane 4 (north), b+z outward is lane 3 (south).

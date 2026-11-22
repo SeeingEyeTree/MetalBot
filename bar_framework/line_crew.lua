@@ -63,6 +63,19 @@ LC.HELP_LANES = false    -- true: a builder whose lane is done guards a builder 
 LC.ROW_BOTH = true      -- true: a grown row is two lanes (east and west of the middle); false: one lane running east
 LC.ROW_MAX = nil         -- most rows GrowRow makes (nil = no limit)
 LC.ROW_COLS = 16         -- columns in each half of a grown row
+-- LC.FAN (user 2026-11-21, "the line expands in 3 directions"): grown rows go three ways instead of one.
+--   side   = today's rows on the away side (b-z), running along the line from column 0 (ROW_MAX of them);
+--   behind = rows that run BACKWARDS (b-x) from past the starter (column FAN_K0, clear of the 2 mex + 5 winds), on the same 176-elmo
+--            grid across the line: over the away-side rows, over the line itself, and FAN_ENEMY more past the enemy-facing edge.
+-- A con with no free lane opens the not-yet-open row whose nearest slot is closest to the starter bot lab (where the cons come from),
+-- rows past the line's enemy-facing edge counted FAN_ENEMY_PEN further away (the user's drawing opens them last).  So the first
+-- rows open close to the lab and get going sooner, and there are more of them.
+LC.FAN = false
+LC.FAN_K0 = -6           -- first behind column (slot centre 144 + 64 k = -240: right edge -208, past the starter's -160)
+LC.FAN_COLS = 16         -- columns in each behind row
+LC.FAN_ENEMY = 2         -- behind rows past the line's enemy-facing edge (b+z > 320)
+LC.FAN_ENEMY_PEN = 0     -- elmos added to those rows' distance from the lab (user 2026-11-21: 0, rows toward the enemy are fine)
+LC.FAN_LAB = { x = 64, z = 64 }   -- the starter bot lab (line_com blueprint), b-frame
 LC.ESTOR_KMAX = nil      -- the energy storages go on the last ESTOR_SLOTS near-row slots at or below this column (nil = the whole row)
 LC.NANO_CAP = nil        -- { max = n, untilF = frame }: at most n line nanos before that frame (nil = no cap)
 LC.LANE_MAX_K = nil      -- nil = every column
@@ -184,9 +197,11 @@ function LC.Layout(comX, comZ, mapX, mapZ, starter, rotOverride)
         -- A builder only ever moves from one stop to a later one.
         -- A row half (def.dir = -1 west / +1 east, def.cols columns) runs outward from the middle of the line: east columns 0, 1, 2 ..,
         -- west columns -1, -2, ..; its stops are in walking order, so a builder always walks away from the middle.
+        -- def.k0 (LC.FAN behind rows): the first column, walking outward from it (default K_FIRST east, -1 west).
         local dir = def.dir or 1
         local cols = def.cols or (LC.K_LAST - LC.K_FIRST + 1)
-        local function KOf(i) return dir > 0 and (LC.K_FIRST + i - 1) or (-i) end      -- the i-th column outward (1-based)
+        local k0 = def.k0 or (dir > 0 and LC.K_FIRST or -1)
+        local function KOf(i) return dir > 0 and (k0 + i - 1) or (k0 - i + 1) end      -- the i-th column outward (1-based)
         for i = 1, math.floor(cols / 2) do
             local k0, k1 = KOf(2 * i - 1), KOf(2 * i)
             local bx = LC.X0 + 64 * (k0 + k1) / 2
@@ -291,9 +306,62 @@ end
 
 -- CORE_ROWS: one more row on the side away from the enemy, as two halves that run east and west from the middle of the line, each with
 -- LC.ROW_CONS builders.  A row that would be all off the map is not made (returns false: the line cannot grow any further).
+-- LC.FAN: every row the fan can make, nearest to the starter lab first (see LC.FAN above).  b-frame geometry only, so the order is
+-- the same for every rotation; rows that run off the map are found when they are made (fewer than 4 live slots: skipped).
+function LC.FanRows()
+    local defs = {}
+    local function Add(kind, i, dir, k0, cols)
+        local zc = -408 - 176 * i
+        local rows = { zc + 56, zc + 120 }
+        local best = math.huge
+        for c = 1, cols do
+            local k = dir > 0 and (k0 + c - 1) or (k0 - c + 1)
+            local bx = LC.X0 + 64 * k
+            for _, rz in ipairs(rows) do
+                local dx, dz = bx - LC.FAN_LAB.x, rz - LC.FAN_LAB.z
+                best = math.min(best, math.sqrt(dx * dx + dz * dz))
+            end
+        end
+        local enemy = rows[1] > 320
+        defs[#defs + 1] = { kind = kind, i = i, z = zc, rows = rows, dir = dir, k0 = k0, cols = cols,
+                            dist = best + (enemy and LC.FAN_ENEMY_PEN or 0), enemy = enemy }
+    end
+    local side = LC.ROW_MAX or 3
+    for i = 1, side do Add("side", i, 1, LC.K_FIRST, LC.ROW_COLS) end
+    for i = -(4 + LC.FAN_ENEMY), side do Add("back", i, -1, LC.FAN_K0, LC.FAN_COLS) end
+    table.sort(defs, function(a, b) if a.dist ~= b.dist then return a.dist < b.dist end return a.i > b.i end)
+    return defs
+end
+
+local function GrowFan(crew)
+    local L = crew.L
+    crew.fanQueue = crew.fanQueue or LC.FanRows()
+    while #crew.fanQueue > 0 do
+        local d = table.remove(crew.fanQueue, 1)
+        local top = 0
+        for id in pairs(L.lanes) do if id > top then top = id end end
+        local lane = L.makeLane({ id = top + 1, name = d.kind .. d.i, z = d.z, rows = d.rows, dir = d.dir, k0 = d.k0, cols = d.cols })
+        local n = 0
+        for _, sl in ipairs(lane.slots) do if sl.state == "free" then n = n + 1 end end
+        crew.rowsGrown = (crew.rowsGrown or 0) + 1
+        if n >= 4 then
+            LC.CON_LANES[#LC.CON_LANES + 1] = lane.id
+            LC.LANE_CONS[lane.id] = LC.ROW_CONS or 3
+            Spring.Echo(string.format("[LN] fan row %s%d made (lane %d, %d live slots, %.0f from the lab%s; %d rows left)",
+                d.kind, d.i, lane.id, n, d.dist, d.enemy and ", enemy side" or "", #crew.fanQueue))
+            return true
+        end
+        Spring.Echo(string.format("[LN] fan row %s%d is off the map (%d live slots): skipped", d.kind, d.i, n))
+    end
+    crew.rowsExhausted = true
+    Spring.Echo("[LN] fan: every row is open, the line stops growing")
+    return false
+end
+
 function LC.GrowRow(crew)
     local L = crew.L
     if crew.rowsExhausted or not L.makeLane then return false end
+    if LC.FAN then return GrowFan(crew) end
     if LC.ROW_MAX and (crew.rowsGrown or 0) >= LC.ROW_MAX then return false end
     local i = (crew.rowsGrown or 0) + 1
     local zc = -408 - 176 * i

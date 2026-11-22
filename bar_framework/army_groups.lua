@@ -222,7 +222,7 @@ function M.Sync(frame)
     -- live records: click_army's attacking groups + the stage
     local live = { [0] = true }
     for _, g in ipairs((CA and CA.Groups and CA.Groups()) or {}) do
-        if (g.state == "attack" or g.state == "proxy") and g.cx then     -- (a proxy group keeps its Tzars / AA: click_army PROXY)
+        if (g.state == "attack" or g.state == "proxy") and g.cx and not g.dive then     -- (a proxy group keeps its Tzars / AA: click_army PROXY; a dive group (ESCORT_DIVE) gets no support)
             local rec = records[g.id]
             if not rec then
                 rec = { id = g.id, kind = g.slow and "slow" or "raid", since = frame }
@@ -233,6 +233,7 @@ function M.Sync(frame)
             rec.screenOk = g.screenOk                  -- click_army escort mode: the screen stands in front of the Quakers
             rec.screenV = g.escortOn and g.coreValue or nil   -- ... and what it is worth (support/arty.lua: pull back only when the screen cannot protect)
             rec.posture = g.escortOn and g.posture or nil     -- the group's one decision: "advance" | "back" (screen, escorted units and AA step back together)
+            rec.push = g.escortOn and g.push or nil           -- ESCORT_DIVE: a light front -- the escorted units move through it (support/arty.lua PUSH)
             rec.vx, rec.vz = Velocity(rec, "corePrev", g.cx, g.cz, frame, 120)   -- the core's velocity (support/aa.lua: its post leads by it)
             live[g.id] = true
         end

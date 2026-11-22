@@ -59,6 +59,11 @@ M.CFG = {
     POST_MAX_FWD = 0.55,       -- ... never past this share of the way to the enemy
     RADAR_MIN = 1500,          -- a static unit with at least this radar radius counts as radar cover
     LOG_PERIOD = 900,
+    -- FLEE / AA_MEMORY (2026-11-19, death ledger: ~10k of scout planes a game, killed by enemy fighters (40%) and Slashers): an air scout with
+    -- enemy armed air within FLEE_R flies FLEE_D straight away from it (bent toward home) for FLEE_FRAMES; ring points and rover cells also
+    -- count enemy AA seen up to AA_MEMORY frames ago (fading after enemy_intel's 30 s; fighters within FIGHTER_R).  false = off.
+    FLEE_R = false, FLEE_D = 1500, FLEE_FRAMES = 120,
+    AA_MEMORY = false, FIGHTER_R = 1500,
 }
 
 local spGetUnitDefID, spGetUnitPosition = Spring.GetUnitDefID, Spring.GetUnitPosition
@@ -74,6 +79,25 @@ local state = { lastLog = -1e9, lastDanger = -1e9, lastPosts = -1e9, made = { ai
 
 local function Clock(f) return string.format("%d:%02d", math.floor(f / 1800), math.floor(f / 30) % 60) end
 local function Dist(ax, az, bx, bz) local dx, dz = ax - bx, az - bz; return math.sqrt(dx * dx + dz * dz) end
+
+-- enemy anti-air at (x, z): enemy_intel's (fresh) plus, with AA_MEMORY, mobile AA seen 30 s .. AA_MEMORY ago, fading
+local function AirThreat(frame, x, z)
+    local EI = D.EI
+    local v = (EI and EI.ThreatAt) and EI.ThreatAt(frame, x, z, "air") or 0
+    if C.AA_MEMORY and EI and EI.Records then
+        for _, rec in pairs(EI.Records()) do
+            local c = rec.c
+            local age = frame - rec.frame
+            if c and c.mobile and c.armed and (c.aaOnly or c.hitsAir) and age > 900 and age < C.AA_MEMORY and rec.x then
+                local r = c.air and C.FIGHTER_R or ((c.range or 0) + 300)
+                if (rec.x - x) ^ 2 + (rec.z - z) ^ 2 <= r * r then
+                    v = v + (c.value or 0) * (c.aaOnly and 1 or 0.35) * (1 - (age - 900) / (C.AA_MEMORY - 900))
+                end
+            end
+        end
+    end
+    return v
+end
 
 function M.Init(deps)
     for k, v in pairs(deps or {}) do D[k] = v end
@@ -185,7 +209,7 @@ local function RingPoints(cx, cz, radiusOf, frame, avoidAA)
         local x, z = cx + ca * r, cz + sa * r
         if avoidAA and EI and EI.ThreatAt then
             for _ = 1, C.AA_STEPS do
-                if EI.ThreatAt(frame, x, z, "air") < C.AA_AVOID then break end
+                if AirThreat(frame, x, z) < C.AA_AVOID then break end
                 r = r + C.AA_STEP
                 x, z = cx + ca * r, cz + sa * r
             end
@@ -264,7 +288,7 @@ local function UpdateCells(frame)
         state.lastDanger = frame
         for _, c in ipairs(cells) do
             local d = 0
-            if EI and EI.ThreatAt then d = EI.ThreatAt(frame, c.x, c.z, "air") / C.AA_AVOID end
+            if EI and EI.ThreatAt then d = AirThreat(frame, c.x, c.z) / C.AA_AVOID end
             for _, l in ipairs(losses) do
                 local age = frame - l.f
                 if age <= C.LOSS_MEMORY and math.abs(l.x - c.x) <= C.CELL * 0.75 and math.abs(l.z - c.z) <= C.CELL * 0.75 then
@@ -435,6 +459,35 @@ local function AssignAir(frame)
     for _, uid in ipairs(list) do
         local u = units[uid]
         local x, _, z = spGetUnitPosition(uid)
+        if x and C.FLEE_R then
+            if u.fleeUntil and frame < u.fleeUntil then
+                Claim(uid, u.fleeX, u.fleeZ, frame); x = nil
+            else
+                local fx, fz, n = 0, 0, 0
+                for _, eid in ipairs(Spring.GetUnitsInCylinder(x, z, C.FLEE_R, Spring.ENEMY_UNITS or -4) or {}) do
+                    local ed = spGetUnitDefID(eid)
+                    local d = ed and UnitDefs[ed]
+                    if d and d.canFly and d.weapons and #d.weapons > 0 then
+                        local ex, _, ez = spGetUnitPosition(eid)
+                        if ex then fx, fz, n = fx + ex, fz + ez, n + 1 end
+                    end
+                end
+                if n > 0 then
+                    fx, fz = fx / n, fz / n
+                    local ax, az = x - fx, z - fz
+                    local ad = math.max(1, math.sqrt(ax * ax + az * az))
+                    local hx, hz = D.MM.Home()
+                    local bx, bz = (hx or x) - x, (hz or z) - z
+                    local bd = math.max(1, math.sqrt(bx * bx + bz * bz))
+                    local dx, dz = ax / ad + 0.5 * bx / bd, az / ad + 0.5 * bz / bd
+                    local dd = math.max(1e-3, math.sqrt(dx * dx + dz * dz))
+                    u.fleeX, u.fleeZ = D.MM.Clamp(x + dx / dd * C.FLEE_D, z + dz / dd * C.FLEE_D, 200)
+                    u.fleeUntil, u.wp, u.cell = frame + C.FLEE_FRAMES, nil, nil
+                    state.flees = (state.flees or 0) + 1
+                    Claim(uid, u.fleeX, u.fleeZ, frame); x = nil
+                end
+            end
+        end
         if x then
             if u.job == "ringE" then Orbit(uid, u, state.ringE, frame, x, z)
             elseif u.job == "ringH" then Orbit(uid, u, state.ringH, frame, x, z)
@@ -524,9 +577,9 @@ function M.Step(frame)
             for _, rec in pairs(D.EI.Records()) do if rec.c and rec.c.mobile and frame - rec.frame <= 120 then vis = vis + 1 end end
         end
         Spring.Echo(string.format("[SW] %s air %d/%d (+%d building; ringE %d ringH %d rover %d) ground %d/%d (+%d) posts %d/%d"
-            .. " | cov60 %.0f%% enemy mobile in view %d | made %d/%d lost %d/%d | enemy ring %.0f outside %d buildings (r %.0f, push %.0f)",
+            .. " | flees %d | cov60 %.0f%% enemy mobile in view %d | made %d/%d lost %d/%d | enemy ring %.0f outside %d buildings (r %.0f, push %.0f)",
             Clock(frame), airHave, airWant, airB, jobs.ringE, jobs.ringH, jobs.rover, gndHave, gndWant, gndB, manned, #posts,
-            100 * fresh / math.max(1, total), vis, state.made.air, state.made.ground, state.lost.air, state.lost.ground,
+            state.flees or 0, 100 * fresh / math.max(1, total), vis, state.made.air, state.made.ground, state.lost.air, state.lost.ground,
             C.RING_E_MARGIN, state.enemyBuildings or 0, state.enemyR or 0, state.push))
     end
 end

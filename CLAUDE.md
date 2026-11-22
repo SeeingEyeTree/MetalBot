@@ -69,6 +69,26 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 - **Games:** vs CORE_v4_022f31f, 5 spawn layouts (standard, close, swapped corners, left / right, top / bottom), all won; the proxy always went on a map edge about 4k from the enemy's build power. **Vs DEFENCE_BOT: 4 of 4 won** (games 18-21; before this it was never beaten).
 - **Notes:** `knowledge/bots/proxy_base_2026-11-08.md` (rounds 5-8).
 
+**2026-11-09 (later): safe routes, screen dives, Demon-only T3 (CORE_v4; all opt-in, the frozen opponent `candidates/CORE_v4_proxy` keeps `v4_defence`).** `bar_framework/safe_route.lua` (unit_runtime `SAFE_ROUTE`): A* over a threat grid (remembered enemies, fading mobile sightings, radar dots, our deaths) relative to the mover's strength; click_army marches and the broker's far MOVE / FIGHT orders (`ARMY.SetRouter`) head for the next corner. click_army `ESCORT_DIVE`: a light front splits half the screen off as a MOVE-only raid group and lets the Tzars MOVE through (`arty.lua PUSH`); `SCREEN_SKIP` keeps Demons out of screens. Machine `v4_demons` -> stance `legacy/t3_demons` (Demons only, AA when air is near, no Tzars; `plan.line` marches them abreast) with behaviour `demon_press` (ground range -- the Demon's `maxWeaponRange` 700 is its AA weapon, which made range_kite hesitant -- predicted enemy spot, every 4 frames via behaviour host `cfg.period`). Game vs CORE_v4_proxy: won on phi (1.34M vs 0.81M), Demons 318 killed : 89 lost; the dive never fired (no escort formed). Notes: `knowledge/bots/routes_demons_2026-11-09.md`.
+
+**2026-11-19/20: unit-control loop (CORE_v4, uncommitted).** `bar_framework/death_ledger.lua` (always on, logging only): `[DTH]` value lost / killed per army_broker role each minute, `[DTHL]` per army loss (role, unit, value, x, z, killer); bot_testing keeps `[DTH]` in `bot_echo`. Kept on in CORE_v4 (opt-in elsewhere): `CLICK_ARMY.HURT_STAY_DEEP` + `RETREAT_DEEP` (hurt units deep on the enemy side fight on), `AREA_DEFENCE.THREATS.FORT_R` (a threat next to enemy armed static is held off out of its reach -- the borrowed army had lost 30-60k charging the enemy proxy), `CLICK_ARMY.SLOW_MEMORY` (slow enemy units stay in the threat picture 60 s, also round targets), `FOCUS_FIRE`, `STATIC_W` 2, `SCOUT_WING.FLEE_R` / `AA_MEMORY`. Tried and off: `ARMY.GROUP_NEAR_R`, `EVADE_ALLY`, `RETREAT_AWAY`. Vs `candidates/CORE_v4_base` (CORE_v4's controllers at the start): 25W 14L 9D in 48 games. **A 4-game set is ~2x noisy** (a renamed copy of the baseline scored 0.63 vs DEFENCE_BOT where the baseline had scored 1.17): judge on the ledger's role trade and 8+ pooled games. Notes: `knowledge/bots/unit_control_2026-11-19.md`.
+
+**2026-11-20: combat arena + combat strength (report only; uncommitted).**
+- **The arena.** `combat_arena.py` + `combat_arena/referee.lua` run thousands of fights in one single-client game:
+  - 5000-elmo cells with 2000-elmo gaps;
+  - units given with `/give`, removed with select + `/remove` (no wreck);
+  - wrecks reclaimed by spawned air cons until each cell is clean;
+  - neverend, commanders removed at frame 10, power plants in the gap;
+  - L1 = plain FIGHT, L2 = range_kite / demon_press + focus fire;
+  - duels, mixed, eco-defence and static scenarios.
+- **The model.** `combat_fit.py` fits a Lanchester model (effective dps x hp, hit / aoe / range terms). `bar_framework/combat_strength.lua` is the same model in Lua.
+- **Where it is logged.** `[DTHS]` rows, the tracker's `cs_g` / `cs_a`, bot_score `army_strength` (not in phi).
+- **First run** (4,547 fights): stats beat flat metal value at picking winners everywhere (e.g. mixed 0.74 vs 0.58). The fitted extra terms do not yet beat a raw sqrt(dps x hp).
+- **Behaviour effect:** L2 helps ranged units (Sokolov, Banisher, Mortar, Lasher) and hurts Thud / Wolverine / Leveler / Can.
+- **Notes + next steps:** `knowledge/bots/combat_strength_2026-11-20.md`.
+
+**2026-11-21: review of 5 games vs people (3 won, 2 lost) -> ranked change list, nothing implemented yet.** `knowledge/sessions/human_games_2026-11-21.md`. Tier 1: proxy off, one big army instead of a stream, a 15% eco floor in the share machine, the line growing in 3 directions, raids that trade badly switching plan, and a reactive goal layer. The goal layer needs the systems to share more state first: the eco side, unit ownership and per-group state are private today, and the state machine can only set stance and share. **Judge eco vs people on metal SPENT (`metalUsed`), not produced.** `knowledge/game_mechanics.md` updated (commander cloak costs, radar 2100, wind chain explosions, spy / rolling-bomb stats).
+
 **2026-10-30 (superseded 10-31 for the army: machine, stances, support): `candidates/CORE_v4` is the main CORE** (`deploy.ps1` and `eco_sim.py` default to it): CORE_ROWS_ECO + support elements + the nano-column block (`NANO_COLS`, instead of the mex grids; second spine off), run by the raid-only machine `machines/v4_raid.lua` (T1_raid -> T1_5_raid -> t2_raid -> t3_late; raid_response still answers raids at home; T1_5_raid / t2_raid / t3_late give every group spam + scout support elements). `candidates/CORE_v4_ECO` = CORE_v4 at 0% army (pure-eco tests). **Default spawns are now `2816,1904;9472,10384`** (~400 elmos further in, so the block's 3 columns fit; `ecosim/physics.lua` START matches). **A game vs INACTIVE_BOT defaults to** `--server single`, 20 min, a replay and `METALBOT_DEATHMODE=neverend` (the army killed the idle commander at 11:50 otherwise; the match now quits cleanly after the score). `candidates/CORE_ROWS_ECO` is the OLD eco-rows baseline restored from commit d4f046a (grids, second spine, no support), with its machine `machines/rows_eco_legacy.lua`; it and RAID_BOT use stances from `stances/legacy/` (the user dropped them from the main list). The harness now copies `machines/` and `stances/` (recursively) into each match. Notes: `knowledge/bots/nano_cols_2026-10-30.md`.
 
 **2026-10-28: `candidates/CORE_ROWS_ECO` is the main CORE** (user, after a game where it beat him: it out-spent him 1.2x at 10:00 and 2.1x at 20:00); `deploy.ps1` and `eco_sim.py` default to it. New strategies are variants of it (config only, as for CORE). `candidates/CORE` stays as the older baseline (`order_check.py` still runs it). What it adds over CORE: rows that scale with cons (`SCALE_ROWS`), the air lab gated on income (`AIR_LAB_INCOME` 110 m/s from 5:00) or a float, a second spine behind the line started by line cons that finish a lane (`SECOND_SPINE`, `line_transition/spine2.lua`, `spine_set.lua`), `BLOCK_LAB_NANOS` 4 (a lab in a block per 4 nanos), `GUARD_NANOS` false (spine nanos never guard a lab, only park), and the `rows_default` machine (its `t1_push` node uses `raid_start`). `METALBOT_STARTPOS=close` = close positions. 2026-10-26: `candidates/CORE` was the baseline (README.md explains it and how to swap strategies). The v16 notes below are history.
@@ -271,6 +291,16 @@ nodes = stances / share values, edges = boolean conditions over named signals, `
 in `candidates/CORE/macro_controller.lua` (`false` = the old CFG switch options, also the fallback). The two machines read each other through the `stance*` / `share*` signals.
 Edit them graphically in `machine_editor.html` (run `python fsm_index.py` first; it also shows the always-on built-in rules from `machines/builtin_rules.lua`). Every transition logs
 `[FSM] ...`. Format and workflow: `machines/README.md`. Test: `tests/test_fsm.lua`. A new "when" rule = an edge or a signal, not a new hook.
+
+## After a fix: capture it in tracking (user, 2026-11-21)
+
+Like adding a test: when a session finds and fixes a real problem, end it with a capture (`/track-fix` walks through it).
+1. Name the **root cause** in the original bot.
+2. Check whether an **existing measure** flags it: tracker rows, `find_weakness.py`, phi, `ledger_report.py`, `eco_sim.py compare`, `match_summary.py`.
+3. If none does, add the **smallest measure that separates before from after**, and check it on before / after runs.
+4. **Log it** in `knowledge/tracking_log.md`: problem, root cause, measure and where it lives, before -> after numbers.
+
+One entry per real root cause, not per tweak. Entry #1: build power over-built for the eco it builds (eco payback / BP:eco; `bp_overbuilt`).
 
 ## Running a test
 

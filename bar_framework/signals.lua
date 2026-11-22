@@ -15,6 +15,32 @@ local function EnemyValue(s) return (s.enemyGround or 0) + (s.enemyAir or 0) end
 local function Intel(s) return s.intel or {} end
 local function Raid(s) return s.airRaid end
 
+-- t3_lab (2026-11-09, machines/v4_demons.lua): our finished labs that can build a Demon (cordemon), counted at most every 3 s
+local t3 = { f = -1e9, n = 0, def = nil }
+local function T3Labs()
+    local f = Spring.GetGameFrame and Spring.GetGameFrame() or 0
+    if f - t3.f < 90 then return t3.n end
+    t3.f = f
+    if t3.def == nil then t3.def = (UnitDefNames and UnitDefNames.cordemon and UnitDefNames.cordemon.id) or false end
+    local n = 0
+    if t3.def and Spring.GetTeamUnits then
+        for _, uid in ipairs(Spring.GetTeamUnits(Spring.GetMyTeamID()) or {}) do
+            local d = UnitDefs[Spring.GetUnitDefID(uid)]
+            if d and d.isFactory then
+                for _, o in ipairs(d.buildOptions or {}) do
+                    if o == t3.def then
+                        local _, _, _, _, bp = Spring.GetUnitHealth(uid)
+                        if (bp or 1) >= 1 then n = n + 1 end
+                        break
+                    end
+                end
+            end
+        end
+    end
+    t3.n = n
+    return n
+end
+
 -- type: "number" | "bool" | "string"
 M.list = {
     -- time and economy
@@ -26,6 +52,7 @@ M.list = {
     { "floating",        "bool",   "both banks above 90% (resources are not being spent)", "", function(s) return s.floating end },
     { "stalling",        "bool",   "metal bank empty while pull exceeds income", "", function(s) return s.stalling end },
     { "cap_frac",        "number", "own units / unit cap", "", function(s) return s.capFrac end },
+    { "t3_lab",          "number", "our finished labs that can build a Demon (T3)", "", function() return T3Labs() end },
     -- our army
     { "army_value",      "number", "metal value of our combat units (incl. ground AA, Dragons)", "metal", function(s) return s.armyValue end },
     { "army_count",      "number", "number of combat units", "", function(s) return s.armyCount end },

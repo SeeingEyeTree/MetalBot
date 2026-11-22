@@ -270,7 +270,13 @@ return function(args)
     for k in pairs(W.missing) do missing[#missing + 1] = k end
     table.sort(missing)
     local log = {}
-    for i, l in ipairs(W.log) do log[i] = { l[1], l[2] } end
+    for i, l in ipairs(W.log) do
+        log[i] = { l[1], l[2] }
+        -- errors the runtimes contained ([LUAERR] rows, unit_runtime NET.Safe / macro_runtime TS.Safe / lab_rules SQUAD.Safe) still count as Lua errors
+        if type(l[2]) == "string" and l[2]:find("[LUAERR]", 1, true) then
+            errors[#errors + 1] = { frame = l[1], widget = "contained", err = l[2] }
+        end
+    end
 
     local result = {
         args = { bot = args.bot, seed = args.seed, end_frame = END, vacuum = args.vacuum, set = setOv, presets = presetOv,

@@ -31,6 +31,7 @@ MACRO.Install(widget, WG, {
     SCALE_ROWS  = true, ROW_START_FRAME = 0, GOV_ROWS = false,   -- ROW_START_FRAME 0 (was 5:00; eco_sim 8 seeds 2026-10-27: army spent by 6:00 5.6k vs 5.8k, income at 8:00 169 vs 124, at 12:00 358 vs 297, bank 4:00-7:00 ~120 vs ~180 and ~1000 with the line nano cap) -- old note: no con past the first 3 before 5:00: the opening metal goes to the army (replay 2026-10-27: no army spend 4:00-5:00, then a raid at 5:30; eco_sim: army share of spend by 6:00 12% -> 21%, income at 12:00 937 -> 658, still above CORE 528)
     HELP_LANES = true,   -- a con whose lane is done guards a builder on a lane still being built (real game 2026-10-27: 3 cons stood idle at the far end of their lanes from ~9:00)
      ROW_CONS = 3, ROW_BOTH = false, ROW_COLS = 32, ROW_UNIT_FRAC = 0.5, ROW_MAX = 3,   -- 3 grown rows on top of the 4 lanes; each is ONE lane (32 columns, east only), user 2026-10-26
+     ROW_FAN = true,   -- user 2026-11-21: rows grow 3 ways (3 side rows + 10 rows running back past the starter, nearest the lab first; line_crew LC.FAN)
     MAX_CONS    = 1e9,
     CON_GAP     = ROW_GAP, CON_INCOME = ROW_INCOME, CON_BANK_TRIGGER = 150, CON_FALLBACK_FRAMES = 5 * 30,   -- eco_sim (ecosim/sweeps/rows1.json, 6 seeds): a bank gate (100-600) is slower than a con every 5 s: income at 10:00 288 / 283 / 220 / 181 vs 358
     -- ROWS: lines that scale with cons (user 2026-10-27); everything else is CORE (state machine, Dragon sink).
@@ -46,7 +47,8 @@ MACRO.Install(widget, WG, {
     -- user 2026-11-08 (second version): two raid groups take the spot first (unit side PROXY_ARMY), then 8 nanos come in one escorted wave (CONVOY), and the
     -- CREW (proxy/crew.lua: the air con + 4 T1 cons from the proxy lab) builds nanos, Twin Guards, Thistles and a T2 lab; the labs make Pounders / Tzars.
     -- (GROUND_CON: the lab's builder is a spine ground con flown in with the convoy, under its escort; the air con only if none can be lifted)
-    PROXY = { FORCE_FRAME = 8 * 60 * 30, NANOS = 8, CONVOY = true, BEACH = true, CREW = {}, GROUND_CON = true, GROUND_CONS = 3, SCOUTS = 0, BEACH_WAIT_S = 240 },   -- (SCOUTS 0: the Condor waves never showed in a real game; the proxy's air lab scouts instead)   -- (SCOUTS: Condors for the guns' targets, 2026-11-08)
+    PROXY = false,   -- user 2026-11-21: proxy off by default (in every game vs people it was useless or lost the game; knowledge/sessions/human_games_2026-11-21.md)
+    -- was: PROXY = { FORCE_FRAME = 8 * 60 * 30, NANOS = 8, CONVOY = true, BEACH = true, CREW = {}, GROUND_CON = true, GROUND_CONS = 3, SCOUTS = 0, BEACH_WAIT_S = 240 },   -- (SCOUTS 0: the Condor waves never showed in a real game; the proxy's air lab scouts instead)   -- (SCOUTS: Condors for the guns' targets, 2026-11-08)
     -- CAP_MODE (user 2026-11-08, bar_framework/cap_mode.lua): at 90% of the cap T1 eco is reclaimed (self-destructed where no nano reaches) to keep 200
     -- slots free for Dragons and the proxy; the labs build only Dragons, air scouts, Demons, Behemoths and cons; the unit side culls fighters, Wasps,
     -- Shurikens and T1 army and sends everything else at the enemy.
@@ -55,7 +57,8 @@ MACRO.Install(widget, WG, {
     CMDR_TO_SPINE = true,          -- user 2026-10-27: the commander moves to the spine once its part of the row is done
     ARMY_SHARE_MAX = 0.8,          -- user 2026-10-29 (BM_akumar6 game: the share sat at 1.0 for 2.5 min and the income went flat): never more than 80% to the army, at least 20% eco
     -- 2026-11-08 (AREA_DEFENCE): v4_rows_raid with the wall stances (12 Incisors / 10 Brutes : 1 Pounder) and defended eco bursts (machines/v4_defence.lua)
-    MACHINE    = "v4_defence",     -- user 2026-11-01: raid stances only (rows_eco_legacy without t1_hold / t2_hold; machines/v4_rows_raid.lua).  Was "rows_eco_legacy".
+    MACHINE    = "v4_demons",      -- user 2026-11-09: v4_defence with T3 = Demons in a line (+ AA when air is near), no Tzar groups; also on the first lab that builds Demons.  Was "v4_defence".
+    -- (v4_defence's history: user 2026-11-01: raid stances only (rows_eco_legacy without t1_hold / t2_hold; machines/v4_rows_raid.lua).  Was "rows_eco_legacy".)
     -- state machines (machines/core_default.lua, machine_editor.html): when to switch stance and army share; the options below are the fallback if it fails to load
     STANCE     = "legacy/raid_start_wall",          -- opening game plan: hold until the enemy is located
     HOLD_STANCE = "legacy/t1_hold",          -- after bad trades while behind (strategy_hooks.game_plan)
@@ -93,9 +96,12 @@ MACRO.Install(widget, WG, {
         NANO_FIRST = 2, GRID_REACH = true, GRID_REACH_WAIT = 1800,    -- a new grid opens only when a finished nano reaches one of its nano spots (replaces the bridge nano); after 60 s of waiting it opens anyway (eco_sim rows6.json: no wait limit 1722 m/s at 18:00, 60 s 2858, 20 s 2774, gate off 2890)
         GRID_BRIDGE = false,   -- every grid starts with 2 chained nanos; a grid out of reach of a nano gets a bridge nano from its neighbour first (user 2026-10-26)
          VP2 = true, RAID_FOCUS = false, VP_NANO_ASSIST = false, VP_NANOS_FIRST = true, AIR_LAB_NANOS_FIRST = true, AIR_LAB_NANO_ASSIST = false, VP_WAIT_AIR_LAB = false, VP_DONE_FRAME = 4 * 60 * 30 + 15 * 30, GRID_FAST_INCOME = 1, LAB_NANOS_FIRST_GRID = true, GRID_START = { cap = 2, eco = 0, nanos = 2, wait = 30 * 30 }, T2BOT_LAB = true, DECOY_LINE = false, REZ_LAB = true, REZ_LAB_INCOME = 250,
-         SCOUT_LAB = true, RADAR_RING = true, NC_BUILD_AFTER_NANOS = 3, T2BOT_INCOME = 400, NC_T2_LAB_INCOME = 450, NC_WIND_UNTIL_FUSION = 4,
+         SCOUT_LAB = true, RADAR_RING = true, NC_RADAR = true, NC_BUILD_AFTER_NANOS = 3, T2BOT_INCOME = 400, NC_T2_LAB_INCOME = 450, NC_WIND_UNTIL_FUSION = 4,
          NC_T2_LABS_MAX = 10, NC_T2_LAB_AIR_EXTRA = 2, NC_T2_LAB_FLOAT_S = 45,
          NC_T1_AIR_LAB = 280,
+         NC_WIND_ROWGAP = true,   -- user 2026-11-21: gaps between wind rows (blueprints/general/nc_wind_block_rowgap16.lua): costs a little eco, worth the resilience
+         NC_LAB_ONE_FIRST = true,   -- user 2026-11-21: one T2 air lab first, more when wanted (the 2nd one stalled the eco)
+         NC_LEAP = { FRONTS = 4, MOST_FRAC = 0.75, CREW = 3, PULL_UNTIL = 8, TRANSPORTS = 3, TRANSPORTS_MAX = 8, HOP_AT = 0.5, FILL = { income = 300 } },   -- user 2026-11-21: watch the leapfrog crews in game (eco_sim: ahead to ~10:00, behind 12-20 min; nano_cols/crews.lua)
          NC_PLAN = true, EP_RATIO = false,
          NC_UNIT_FRAC = 0.55 },        -- user 2026-11-08 ("it was building the nano col larger than the unit cap would allow"): the block's eco budget 70% -> 55% of the cap   -- user 2026-11-04: the block's mex / energy choice by look-ahead (nano_cols/plan.lua); the energy push uses the same target (no fixed 15)   -- user 2026-11-01: one T1 air lab in the block from 280 m/s: the air lift's transports (Quakers / flak trucks to their groups) and more fighters   -- user 2026-10-31: a lab block holds TWO T2 air labs; up to 10 labs, 2 more while enemy air is near a raid (raidAir), 1 more while the bank floats over 45 s of income.  T2 earlier (600 -> 400 / 450) but wind goes on until 4 fusions stand (user 2026-10-30: E stalled and metal floated; eco_sim 4 seeds: income at 18:00 2591 vs 2520, metal float at 16:00 11.5k vs 13k)
     --     -- NC_BUILD_AFTER_NANOS 3 (user 2026-10-30; eco_sim: first block 7:46 -> 7:01) -- SPAM_LAB (user 2026-10-30): a T1 bot lab + 4 nanos on the line that makes Grunts for the army groups' spam element (line_transition/spam_lab.lua; unit_controller SUPPORT)   -- REZ_LAB: a T1 bot lab on the line for the rez floor (line_transition/rez_lab.lua)        -- a T2 bot lab on the line's last slots at 600 m/s (t2bot_lab.lua): T2 bot cons for the blocks

@@ -10,5 +10,8 @@ local M = VFS.Include("LuaUI/Widgets/bar_framework/support/arty.lua")
 M.name, M.LABEL = "stop", "Tzars"
 M.CFG.N, M.CFG.UNIT, M.CFG.TARGET = 2, "heavy_t2_veh", "density"
 M.CFG.SPACING = 110
+-- user 2026-11-09 ("they never try to push past" a trickle): with the group's front light (click_army ESCORT_DIVE) the Tzars MOVE their step and keep
+-- shooting through SET_TARGET.  Only acts when the bot turns ESCORT_DIVE on (rec.push is never set otherwise).
+M.CFG.PUSH = true
 M.RANK = "density"        -- army_groups: pool Tzars go first to the groups with the most enemy ground units near them
 return M

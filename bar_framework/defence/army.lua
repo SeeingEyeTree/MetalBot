@@ -31,6 +31,9 @@ M.CFG = {
     CHASE_AHEAD = 3,
     LEAD        = 250,
     STAND_OFF   = 300,
+    -- GROUP_NEAR_R (2026-11-19: a game lost its nano block to ~9k of raids at 9:00 while units of raid groups walked out past it):
+    -- units of click_army's attack groups this close to our eco can be borrowed too (closest first, like the rest).  false = never.
+    GROUP_NEAR_R = false,
 }
 
 local function Dist(ax, az, bx, bz) local dx, dz = ax - bx, az - bz; return math.sqrt(dx * dx + dz * dz) end
@@ -72,6 +75,7 @@ function M.Mode(t, defenders, C)
     end
     local dive = t.dEco <= C.LEAK_R and t.closing >= C.CLOSING
     local mode
+    if t.fortV and not dive and t.dEco > C.FIGHT_R then contact = false end   -- FORTIFIED (threats FORT_R): hold the line out of the static's reach
     if contact or dive or t.dEco <= C.FIGHT_R then mode = "fight"
     elseif t.speed >= C.STILL and t.closing >= C.CLOSING then mode = "cut"
     else mode = "line" end
@@ -89,6 +93,7 @@ function M.Push(t, have, frame, C)
         if frame - t.pushF >= C.PUSH_EVERY then
             t.pushF = frame
             t.pushD = math.min(t.pushD + C.PUSH_STEP, math.max(C.LINE_OFF, t.dEco - C.CONTACT_GAP))
+            if t.fortMax and t.pushD > t.fortMax then t.pushD = t.fortMax end
         end
     else
         t.pushF = nil
@@ -169,7 +174,13 @@ function M.New(o)
             if not responding[uid] and not (owned and owned(uid)) and IsGround(defID) and spGetUnitDefID(uid) and (not UQ.can_hit_ground or UQ.can_hit_ground(defID)) then
                 local role = ARMY.RoleOf(uid)
                 local ok = role == nil or role == "BLOB" or role == "HOME_GUARD" or role == "HOME_RETURN" or role == "LINE" or musterPool[uid]
-                if ok and CA and CA.InGroup and CA.InGroup(uid) then ok = false end
+                if ok and CA and CA.InGroup and CA.InGroup(uid) then
+                    ok = false
+                    if C.GROUP_NEAR_R then            -- GROUP_NEAR_R: a raid-group unit still this close to our eco may be borrowed
+                        local x, _, z = spGetUnitPosition(uid)
+                        ok = x ~= nil and MM.BaseDist(x, z) <= C.GROUP_NEAR_R
+                    end
+                end
                 if ok then local u = army.UnitRec(uid, defID); if u then pool[#pool + 1] = u end end
             end
         end

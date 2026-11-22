@@ -50,7 +50,9 @@ These matter a lot economically, more than a beginner would guess:
 - Only meaningfully important in the **opening** (first few minutes): building the first labs/nanos and getting initial mex/energy going.
 - After the opening, the commander contributes little — the rest of the economy dwarfs it.
 - The commander does **not** fight, does **not** get involved in tech progression (T2 labs come from cons, not the commander), and its only "combat" tools are D-gun and self-destruct, neither of which are part of the current plan.
-- Losing the commander is **instant game loss** (see §8), so keeping it safe (cloak + stay near a jammer) matters far more than using it for anything active once the opening is done.
+- Losing the commander is **instant game loss** (see §9), so keeping it safe (cloak + stay near a jammer) matters far more than using it for anything active once the opening is done.
+- Numbers (BAR unitdefs, checked 2026-11-21): 3700 hp, speed 37.5, buildpower 300, sight 450, own radar 700. **Cloak costs 100 E/s standing still and 1000 E/s moving** (`cloakcost` / `cloakcostmoving`), decloaks if an enemy comes within 50 (`mincloakdistance`). So the cheap way to hide it is: walk it somewhere quiet (e.g. inside the nano columns), then cloak standing still next to a jammer. Jammer towers: Armada `armjamt` 240 m, jam radius 500; Cortex `corjamt` 100 m, jam radius 360.
+- In games vs people the enemy commander does walk in to kill eco (2026-11-21 G3: 24 kills in one raid at 11:00).
 
 ---
 
@@ -142,9 +144,22 @@ The bot's current target map:
 
 A proxy base is a forward concentration of **BP and labs** (to produce units/defenses closer to the fighting), sitting somewhat behind the front line — **not** a forward economic expansion. Building mexes/eco at a proxy base is a mistake: it's more exposed, and more importantly it means BP there is producing economy instead of units, which defeats the purpose of having pushed BP forward in the first place. If a proxy base is lost and there isn't much BP elsewhere, the bot may not be able to field enough army to defend even with unlimited resources — so proxy bases need real defenses around them.
 
+In practice (CORE_v4 vs people, 2026-11-21): the forced 8:00 proxy was useless or lost the game every time -- it borrowed spine
+cons for minutes, lost build power, and pulled the army into it a few units at a time (the akumar loss). It is being turned off;
+T1 bombers from nano-column air labs are the planned replacement.
+
 ### 6.2 Scouting
 
 Since the map layout itself is static and known in advance, scouting isn't about discovering terrain — it's purely about **finding the enemy and tracking their army/production state**, mainly via fast air scouts. Radar coverage matters for map awareness in general, though the bot's exact ability to exploit radar/scouting info well is still an open question in practice.
+
+Numbers (BAR unitdefs, 2026-11-21):
+- **Radar tower** (`armrad` / `corrad`): 60 metal, 630 E, 180 hp, **radar radius 2100**, sight 680. A seen enemy radar tower's 2100 circle is known exactly, so a scout can stay outside it (the enemy sees nothing) until it wants to dive; `enemy_intel.lua` already stores the radius (`EI.RadarCovers`).
+- **Ground scouts:** Flea `armflea` 21 m, 60 hp, speed 132, sight 600; Rover `armfav` 31 m, 105 hp, speed 168, sight 635; `corfav` 26 m, 90 hp, speed 153, sight 600. Cheap enough to annoy cons and winds; the bot's own defence ignores them (scouts x0.1, groups under 120 metal skipped).
+- Unseen area: anything that has no radar or sight has no threat value in the bot's threat picture -- cheap radar towers spread over the map (placed by an air con) fix that for 60 metal each.
+
+### 6.3 Building spacing and death explosions
+
+A dying building explodes and damages its neighbours. **Wind turbines** (`armwin` 40 m, 196 hp; `corwin` 43 m, 220 hp; 3x3 = 48 elmos) die with `windboom`: area of effect 180 (radius 90), 89 damage, edge effectiveness 0.75 (damage falls off slowly to the edge). Winds packed edge to edge (48 pitch) have up to 8 neighbours inside that radius, so 2-3 neighbours dying kill the next one and a whole block chains (the user saw 50+ winds lost this way in the 2026-11-21 games). Leave gaps / a checkerboard so each wind has few neighbours within 90 of its edge; some damage is fine, the chain is not. Mexes, fusions and other buildings have their own (bigger) explosions -- check `weapons/unit_explosions.lua` in the game archive before packing them.
 
 ---
 
@@ -190,20 +205,30 @@ Needs a standing **baseline** at all times (getting caught with zero AA against 
 These are noted for completeness — interesting, but explicitly **not** things the first working version of the bot needs to reason about. Revisit later if there's bandwidth.
 
 - **Skuttles**: ~755 M / 27k E, can kill ~5k metal worth of units if they land a hit well-microed. Explode on death (bigger explosion if self-destructed rather than killed), damaging everything nearby. Countered by range + radar; a radar jammer (ground-based or carried by an air transport) can mask the skuttle's radar signature, at which point only active counter-intrusion detection would catch it. Only worth attempting with a solid understanding of how the underlying systems interact.
-- **Spy bots**: invisible unless an enemy unit is nearby; self-destruct applies EMP to **all** units around them, friend or foe. Die normally if killed outright (no special death effect).
+- **Spy bots**: invisible unless an enemy unit is nearby; self-destruct applies EMP to **all** units around them, friend or foe. Die normally if killed outright (no special death effect). Numbers: `armspy` 135 m / 9000 E, 300 hp, speed 65; `corspy` 150 m, 450 hp, speed 62; both stealth (no radar dot), cloak 15 E/s still / 40 E/s moving, decloak within 75, self-destruct `SPYBOMBX`.
+- **Rolling bombs** (T2 bot lab): Roach `corroach` 69 m / 5800 E, 620 hp, speed 76; Vader `armvader` 65 m, 445 hp, speed 84; both blow up with `crawl_blast` on self-destruct (a smaller blast if just killed). Cheap first T2 units that trade well into clumps of T1 units and eco. Skuttle `corsktl`: 755 m / 27k E, cloaks (15/40 E/s, decloak within 60).
+- (User, 2026-11-21: spy bots and rolling bombs / Skuttles are candidates for the first T2 units instead of Tzars and Tigers.)
 
 ---
 
 ## 9. Endgame & Win Conditions
 
-- Bots **do not resign**. The only way a game ends is killing the enemy commander (or hitting the test harness's `--duration` time limit).
+- Bots **do not resign**. The only way a game ends is killing the enemy commander (or hitting the test harness's `--duration` time limit). **People can resign**, and in bot tests the harness's `--end-minutes` + phi decides the winner (see CLAUDE.md).
 - If the bot has effectively already won (dominant economically/militarily) but the enemy commander isn't near the fighting, the bot can get **stuck in a won game** indefinitely unless it actively hunts the commander down.
 - Intended behavior once "we've won" is detected: **scout the map, then send bombers to kill the commander.**
-- **Open problem:** there is currently no implemented heuristic for *detecting* "we've won" (e.g. enemy has had no visible production/units for some time). This needs design work.
+- "We've won" detection now exists (`mb.hunt`, `bar_framework/endgame.lua`: bombers hunt the last commander). Open: committing the army to a commander kill earlier, while the game is still close (spread, flank, stay out of tower range) -- see `knowledge/sessions/human_games_2026-11-21.md` item 11.
 
 ---
 
 ## 10. Known Bot Issues (context for anyone working on this codebase)
+
+**Current list (2026-11-21, from 5 games vs people):** see `knowledge/sessions/human_games_2026-11-21.md` -- proxy base wasted
+or lost games; the army streams in instead of fighting as one group; the strategy is a linear stance ladder with no reaction to
+the enemy; scouts / tiny early raids are ignored by home defence; packed wind blocks chain-explode; the commander is never hidden.
+The September list below is kept for history (the energy grids and the priority system have since been reworked).
+
+**Measuring eco vs people:** compare **metal spent** (`metalUsed` in the replay team stats), not metal produced -- people over-build
+mexes and bank, so produced metal overstates their economy (2026-11-21: a "1k lead" at 2:00 was nearly all bank).
 
 - **Early scaling is the main known weakness.** In test games, even with zero enemy interaction in the first 3–5 minutes, the bot ends up noticeably behind in economy relative to good play. Two known contributing factors: energy grids currently aren't being built correctly, and the general opening isn't scaling as aggressively as it should be.
 - **Priority system is only partially implemented.** The intended design (§1.2): when there's a stall, nanos/builders working on jobs that would relieve that specific stall (e.g. wind/fusion jobs during an energy stall) should be bumped to high priority. Interrupts currently exist but don't actually elevate priority the way they should — this is a known gap.
@@ -215,6 +240,16 @@ These are noted for completeness — interesting, but explicitly **not** things 
 ## 11. Replay-Derived Evidence
 
 This section gets updated as replays are analyzed with `replay_analysis.py` (see repo root; results accumulate in `knowledge/replay_history.jsonl`). Unlike the rest of this document, these are measured facts from actual games, not descriptions of mechanics.
+
+### 2026-11-21: CORE_v4 vs 5 players on Full Metal Plate — 3 won, 2 lost
+
+Full review: `knowledge/sessions/human_games_2026-11-21.md`. Short version:
+- On **metal spent** the bot was even with every opponent at 4:00 and ahead of most by 5:00-10:00; it out-spent akumar (skill 57)
+  158k vs 130k by 15:00 and still lost.
+- Losses came from **how the army was used**: the forced proxy, the army streaming in a few units at a time, raids that kept
+  trading badly (420 metal killed for 8.7k lost vs Flash spam), and a stance ladder that never reacted to the enemy.
+- Fast raiders get past a bigger army: in G3 the bot had ~2x the army and still lost 26k of eco to Flash raids (plus Rovers and
+  the enemy commander). Early Rover scouts killed ~30 eco buildings in G2 because home defence ignores scouts.
 
 ### 2026-09-03: IamTree (bot, Cortex) vs. ajBunker (human, Armada) — bot lost
 

@@ -1782,6 +1782,28 @@ function SQUAD.CapPurge(frame)
     if n > 0 then Spring.Echo(string.format("[LabCtrl] %d:%02d CAP: %d lab queue(s) cleared of units off the cap whitelist", math.floor(frame / 1800), math.floor(frame / 30) % 60, n)) end
 end
 
+-- ERROR CONTAINMENT (2026-11-12, as unit_runtime's NET.Safe): BAR removes a widget whose callin raises, so one error in a want's pick used to stop every
+-- lab for the rest of the game.  SQUAD.Safe(tag, fn, ...) runs one step under pcall and logs "[LUAERR] m:ss lab/<tag> (#n): ..." (at most once per 10 s
+-- per tag; match_summary.py prints these rows); each lab is serviced under its own, and SQUAD.WrapCallins (end of Install) nets every callin.
+SQUAD.errF, SQUAD.errN = {}, {}
+function SQUAD.Safe(tag, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if ok then return true end
+    local f = Spring.GetGameFrame and Spring.GetGameFrame() or 0
+    SQUAD.errN[tag] = (SQUAD.errN[tag] or 0) + 1
+    if f - (SQUAD.errF[tag] or -1e9) >= 300 then
+        SQUAD.errF[tag] = f
+        Spring.Echo(string.format("[LUAERR] %d:%02d lab/%s (#%d): %s", math.floor(f / 1800), math.floor(f / 30) % 60, tag, SQUAD.errN[tag], tostring(err)))
+    end
+    return false
+end
+function SQUAD.WrapCallins(names)
+    for _, name in ipairs(names) do
+        local fn, tag = widget[name], "callin/" .. name
+        if type(fn) == "function" then widget[name] = function(...) SQUAD.Safe(tag, fn, ...) end end
+    end
+end
+
 function widget:GameFrame(frame)
     if frame % 60 ~= 0 then return end
     if not myTeamID or not lb then return end
@@ -1992,9 +2014,9 @@ function widget:GameFrame(frame)
         end
     end
 
-    if C.sink then C.sink.Tick(frame, metalIncome) end
+    if C.sink then SQUAD.Safe("sink", C.sink.Tick, frame, metalIncome) end
     if SQUAD.LO then
-        SQUAD.LO.Tick(frame, labs, C.SP, mb)
+        SQUAD.Safe("lab_orders", SQUAD.LO.Tick, frame, labs, C.SP, mb)
     end
     if C.SP and C.SP.SetRequired and (SQUAD.LO or SQUAD.SPINE_AIR_LAB) then       -- slot_spine plans a lab for a wanted unit no lab makes
         local want = {}
@@ -2012,10 +2034,12 @@ function widget:GameFrame(frame)
         C.SP.SetRequired(want)
     end
     for labID, labDefID in pairs(labs) do
-        LB.Service(lb, Describe(labID, labDefID, frame), frame)
+        SQUAD.Safe("service", function() LB.Service(lb, Describe(labID, labDefID, frame), frame) end)     -- one lab's failing pick does not stop the others
     end
-    LB.Update(lb, frame)
+    SQUAD.Safe("broker", LB.Update, lb, frame)
 end
+-- the outer net: whatever a callin still raises (the counts at the top of GameFrame, the Unit* bookkeeping) is logged, not fatal
+SQUAD.WrapCallins({ "GameFrame", "UnitCreated", "UnitFinished", "UnitDestroyed" })
 end
 
 return M

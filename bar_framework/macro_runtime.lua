@@ -70,6 +70,12 @@ M.DEFAULTS = {
     ROW_MAX             = nil,       -- SCALE_ROWS: most rows made (nil = until the map edge / unit cap)
     ROW_CONS            = 3,         -- builders on each half of a grown row
     ROW_COLS            = 16,        -- columns in each half of a grown row
+    ROW_FAN             = false,     -- SCALE_ROWS (user 2026-11-21): rows grow 3 ways -- side rows (ROW_MAX, as today) + rows running back past the starter
+                                     -- across the line's whole width; the row nearest the starter lab opens first (line_crew LC.FAN)
+    FAN_K0              = -6,        -- ROW_FAN: first column of a back row (past the starter's 2 mex + 5 winds)
+    FAN_COLS            = 16,        -- ROW_FAN: columns in a back row
+    FAN_ENEMY           = 2,         -- ROW_FAN: back rows past the line's enemy-facing edge
+    FAN_ENEMY_PEN       = 0,         -- ROW_FAN (user 2026-11-21: 0, rows toward the enemy are fine): elmos added to those rows' distance from the lab (they open last)
     GOV_LINE            = false,     -- the line's builders start no new slot while the share governor holds the eco pipeline paused (army starved of metal)
     GOV_ROWS            = false,     -- SCALE_ROWS: no new row con while the share governor holds the eco pipeline paused (the army is starved of metal)
     ROW_START_FRAME     = 0,         -- SCALE_ROWS: no con beyond the first 3 before this frame (the opening's metal goes to the army; user 2026-10-27, the 5:30 raid)
@@ -83,6 +89,7 @@ M.DEFAULTS = {
     HOME_DEFENCE        = true,      -- user 2026-10-26: nanos / cons reclaim enemy units in reach and nanos repair cons under attack (home_defence.lua); table = its options; false = off
     MATCH               = true,      -- army share follows the scouted enemy army (humans); false = plain v16_share for bot-vs-bot
     SPINE_CFG           = { FLOAT_MULT = 2.5 },   -- slot_spine overrides: while both banks float, plan nanos/labs for 2.5x income
+    STARTER_BP          = "line_com",  -- the commander's opening blueprint (blueprints/general/<name>.lua; a path with a "/" is taken from blueprints/); items are built in list order
     RECLAIM_STARTER_LAB = true,      -- reclaim the starter bot lab once the air lab is queued and the cons are out
     -- LINE_CLICK_v13: spine overrides (user: army floor 10%, and more responsive production)
     -- LINE_CLICK_v2 (2026-10-08): commander safety, bar_framework/commander_guard.lua.  In the first v2-vs-LINE_CLICK
@@ -200,6 +207,28 @@ local function IsCommander(defID)
         and (d.customParams.iscommander ~= nil or d.customParams.is_commander ~= nil)
 end
 
+-- ERROR CONTAINMENT (2026-11-12, as unit_runtime's NET.Safe): BAR removes a widget whose callin raises, so one error in the line, the transition or the
+-- strategy tick used to end the whole economy.  TS.Safe(tag, fn, ...) runs one step under pcall and logs "[LUAERR] m:ss macro/<tag> (#n): ..." (at most
+-- once per 10 s per tag; match_summary.py prints these rows); TS.WrapCallins (end of Install) puts the same net round every callin.
+TS.errF, TS.errN = {}, {}
+function TS.Safe(tag, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if ok then return true end
+    local f = Spring.GetGameFrame and Spring.GetGameFrame() or 0
+    TS.errN[tag] = (TS.errN[tag] or 0) + 1
+    if f - (TS.errF[tag] or -1e9) >= 300 then
+        TS.errF[tag] = f
+        Spring.Echo(string.format("[LUAERR] %d:%02d macro/%s (#%d): %s", math.floor(f / 1800), math.floor(f / 30) % 60, tag, TS.errN[tag], tostring(err)))
+    end
+    return false
+end
+function TS.WrapCallins(names)
+    for _, name in ipairs(names) do
+        local fn, tag = widget[name], "callin/" .. name
+        if type(fn) == "function" then widget[name] = function(...) TS.Safe(tag, fn, ...) end end
+    end
+end
+
 local function IsGroundCon(d)
     return d ~= nil and d.isBuilder and not d.canFly and not d.isFactory and d.speed and d.speed > 0
 end
@@ -255,6 +284,8 @@ local function StartBuildOrder()
     LC.HELP_LANES = CFG.HELP_LANES
     LC.CON_HIGH = CFG.LINE_CONS_HIGH and true or false
     LC.GROW, LC.ROW_CONS, LC.ROW_COLS, LC.ROW_MAX = CFG.SCALE_ROWS and true or false, CFG.ROW_CONS, CFG.ROW_COLS, CFG.ROW_MAX
+    LC.FAN = CFG.ROW_FAN and true or false
+    LC.FAN_K0, LC.FAN_COLS, LC.FAN_ENEMY, LC.FAN_ENEMY_PEN = CFG.FAN_K0, CFG.FAN_COLS, CFG.FAN_ENEMY, CFG.FAN_ENEMY_PEN
     LC.SITE_K_LAST = CFG.SITE_K_LAST
     if (CFG.EXTRA_LANES or 0) > 0 then LC.AddLanes(CFG.EXTRA_LANES, CFG.LANE_CONS) end
     if (CFG.LINE_K_LAST or 15) ~= 15 then LC.SetLength(CFG.LINE_K_LAST) end
@@ -676,7 +707,8 @@ end
 
 function widget:Initialize()
     local ok1, r1 = pcall(VFS.Include, "LuaUI/Widgets/blueprint_placer.lua")
-    local ok2, r2 = pcall(VFS.Include, "LuaUI/Widgets/blueprints/general/line_com.lua")
+    local sbp = CFG.STARTER_BP or "line_com"
+    local ok2, r2 = pcall(VFS.Include, sbp:find("/") and ("LuaUI/Widgets/blueprints/" .. sbp .. ".lua") or ("LuaUI/Widgets/blueprints/general/" .. sbp .. ".lua"))
     local ok3, r3 = pcall(VFS.Include, "LuaUI/Widgets/bar_framework/line_crew.lua")
     local ok4, r4 = pcall(VFS.Include, "LuaUI/Widgets/bar_framework/line_transition.lua")
     local ok5, r5 = pcall(VFS.Include, "LuaUI/Widgets/blueprints/general/mex_grid_alab.lua")
@@ -1024,58 +1056,55 @@ function widget:GameFrame(frame)
         TS.namePinged = true
         local px, py, pz
         if commanderID then px, py, pz = spGetUnitPosition(commanderID) end     -- (an `and` chain would keep only px)
-        if px and pz and Spring.MarkerAddPoint then Spring.MarkerAddPoint(px, py, pz, tostring(CFG.NAME)) end
-        Spring.Echo("[NAME] team " .. tostring(myTeamID) .. " is " .. tostring(CFG.NAME))
+        -- the harness publishes the bot's folder (WG.MetalBotFolder, bot_testing.patch_team): two copies of one bot (CORE_v4 vs the frozen
+        -- CORE_v4_proxy) share a NAME, so the folder is what tells them apart (user 2026-11-09)
+        local folder = WG and WG.MetalBotFolder
+        local label = (folder and folder ~= CFG.NAME) and (tostring(folder) .. " (" .. tostring(CFG.NAME) .. ")") or tostring(folder or CFG.NAME)
+        label = label .. " - team " .. tostring(myTeamID)
+        if px and pz and Spring.MarkerAddPoint then Spring.MarkerAddPoint(px, py, pz, label) end
+        Spring.Echo("[NAME] team " .. tostring(myTeamID) .. " is " .. label)
     end
     if not distState or frame % 10 ~= 0 then return end
 
+    local S = TS.Safe       -- every subsystem step runs under pcall (ERROR CONTAINMENT above): one failing does not stop the rest
     local res = ReadResources()
-    MaybeQueueNextCon(frame, res)
-    ReclaimStarterLab(frame)
-    EarlyGrunts(frame)
-    ReleaseCon1(frame)
-    if TS.cmdEvading == nil then UpdateCommander(frame, res) end
-    if frame % 30 == 0 then UpdateCommanderToSpine(frame) end
-    if frame % 30 == 0 and not TS.cmdAtSpine then UpdateCommanderSafety(frame, res) end
+    S("next_con", MaybeQueueNextCon, frame, res)
+    S("starter_lab", ReclaimStarterLab, frame)
+    S("early_grunts", EarlyGrunts, frame)
+    S("con1", ReleaseCon1, frame)
+    if TS.cmdEvading == nil then S("commander", UpdateCommander, frame, res) end
+    if frame % 30 == 0 then S("commander_spine", UpdateCommanderToSpine, frame) end
+    if frame % 30 == 0 and not TS.cmdAtSpine then S("commander_safety", UpdateCommanderSafety, frame, res) end
     LC.PAUSED = (CFG.GOV_LINE and trans and trans.ecoPaused) and true or false
-    LC.Update(crew, frame, res)
-    CheckFloat(frame, res)
-    if BP_PLACER.NANO and BP_PLACER.NANO.Sweep then BP_PLACER.NANO.Sweep() end
-    if HD then
-        local okHD, errHD = pcall(HD.Update, frame)
-        if not okHD then Spring.Echo("[HD] error: " .. tostring(errHD)) end
-    end
+    S("line_crew", LC.Update, crew, frame, res)
+    S("float", CheckFloat, frame, res)
+    if BP_PLACER.NANO and BP_PLACER.NANO.Sweep then S("nano_sweep", BP_PLACER.NANO.Sweep) end
+    if HD then S("home_defence", HD.Update, frame) end
     if STRAT and frame % 30 == 0 then
-        STRAT:Tick(frame, GS.Collect(frame, { team = myTeamID, Spine = SPINE, MB = WG and WG.MetalBot }))
-        -- the labs are rushing units out (an urgent raid on us, or a large air raid): the spine's nanos go to the labs at high priority
-        if SPINE and SPINE.SetRush then
-            local mb = WG and WG.MetalBot
-            SPINE.SetRush(mb ~= nil and (mb.urgency == "rush" or (mb.airRaid ~= nil and mb.airRaid.rush == true)))
-        end
+        S("strategy", function()
+            STRAT:Tick(frame, GS.Collect(frame, { team = myTeamID, Spine = SPINE, MB = WG and WG.MetalBot }))
+            -- the labs are rushing units out (an urgent raid on us, or a large air raid): the spine's nanos go to the labs at high priority
+            if SPINE and SPINE.SetRush then
+                local mb = WG and WG.MetalBot
+                SPINE.SetRush(mb ~= nil and (mb.urgency == "rush" or (mb.airRaid ~= nil and mb.airRaid.rush == true)))
+            end
+        end)
     end
-    LT.Update(trans, frame, res)
-    if MS then
-        local okL, errL = pcall(MS.Update, frame, res)
-        if not okL then Spring.Echo("[SINK] error: " .. tostring(errL)) end
-    end
-    if TS.PX then
-        local okP, errP = pcall(TS.PX.Update, frame)
-        if not okP then Spring.Echo("[PROXY] error: " .. tostring(errP)) end
-    end
-    if TS.CAP then
-        local okC, errC = pcall(TS.CAP.Update, frame)
-        if not okC then Spring.Echo("[CAP] error: " .. tostring(errC)) end
-    end
-    if DC then
-        local okU, errU = pcall(DC.Update, frame, WG and WG.MetalBot)
-        if not okU then Spring.Echo("[DC] error: " .. tostring(errU)) end
-    end
+    S("line_transition", LT.Update, trans, frame, res)
+    if MS then S("sink", MS.Update, frame, res) end
+    if TS.PX then S("proxy", TS.PX.Update, frame) end
+    if TS.CAP then S("cap_mode", TS.CAP.Update, frame) end
+    if DC then S("defense_crew", DC.Update, frame, WG and WG.MetalBot) end
     if frame % CFG.LOG_EVERY == 0 then
-        LogStatus(frame, res)
-        Spring.Echo("[LT] " .. Clock(frame) .. " " .. LT.Status(trans))
+        S("status", function()
+            LogStatus(frame, res)
+            Spring.Echo("[LT] " .. Clock(frame) .. " " .. LT.Status(trans))
+        end)
     end
-    if not distState.done then BP_PLACER.Update(distState, frame, res) end
+    if not distState.done then S("build_order", BP_PLACER.Update, distState, frame, res) end
 end
+-- the outer net: whatever a callin still raises (the Unit* bookkeeping, the steps above that are not wrapped) is logged, not fatal
+TS.WrapCallins({ "GameFrame", "UnitCreated", "UnitFinished", "UnitFromFactory", "UnitDestroyed" })
 end
 
 return M

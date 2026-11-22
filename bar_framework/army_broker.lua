@@ -65,9 +65,12 @@ M.STUCK_DIST            = 40   -- ... measured as less than this much movement
 M.ORDER_LOW_INTERVAL = 150  -- floor between orders to a LOW-tier unit (unit_clock.lua)
 
 local CLK = nil      -- bar_framework/unit_clock.lua (ARMY.SetClock); nil = every order goes out the moment it is claimed
+local router = nil   -- SAFE_ROUTE (2026-11-09, ARMY.SetRouter): fn(unitID, spec, frame) -> x, z for a far MOVE / FIGHT; nil = straight
 local pending = {}   -- [unitID] = frame its held order was claimed: sent by Flush on the unit's own frame
 
 function M.SetClock(clock) CLK = clock end
+-- A far MOVE / FIGHT position order goes to the router's waypoint instead (bar_framework/safe_route.lua via unit_runtime); spec.route = false opts out.
+function M.SetRouter(fn) router = fn end
 function M.Clock() return CLK end
 
 local duty = {}   -- [unitID] = {role, prio, cmd, tx, tz, targetID, slot, since,
@@ -158,6 +161,15 @@ function M.Claim(prio, unitID, spec, frame)
     -- An order needs a target unit or a position; one with neither used to crash Issue and
     -- take the whole unit controller down.
     if not spec.targetID and not (spec.x and spec.z) then return false end
+    if router and spec.route ~= false and not spec.targetID and (spec.cmd == M.CMD_MOVE or spec.cmd == M.CMD_FIGHT) then
+        local wx, wz = router(unitID, spec, frame)
+        if wx and (wx ~= spec.x or wz ~= spec.z) then
+            local r = {}
+            for k, v in pairs(spec) do r[k] = v end
+            r.x, r.z, r.y, r.goalX, r.goalZ = wx, wz, nil, spec.x, spec.z
+            spec = r
+        end
+    end
     local d = duty[unitID]
 
     if d then
