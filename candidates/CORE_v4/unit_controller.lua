@@ -97,6 +97,11 @@ UNIT.Install(widget, WG, {
     -- SAFE_ROUTE (user 2026-11-09, bar_framework/safe_route.lua): long trips go round remembered enemy positions, radar dots and where we lost units --
     -- click_army's groups and every far MOVE / FIGHT the broker sends.  { } = its defaults.
     SAFE_ROUTE = {},
+    -- 2026-11-23 (from KIDNAP_BOT, user: "add the changes to main core"; "don't add spies to core v4 for now"): spy_bomb with SPIES off = CRUSH
+    -- only: every stunned enemy (a Shuriken's) with our army near gets 2-6 of our units MOVEd in round it (flanking, full laser damage, it cannot
+    -- run when the stun ends).  KIDNAP with no strikes: a small transport pool picks up stunned enemies near home (area defence's stuns).
+    SPY_BOMB = { SPIES = false },
+    KIDNAP = { STRIKES = false, TRANS_N = 4, HEAVY_N = 1 },
     RETREAT_DEEP = { FRAC = 0.6 },
     -- GOALS (user 2026-11-22, bar_framework/goal_system.lua): the goal system STUB -- logs [GOAL] rows (enemy ROIs + the tool it would send), no orders
     GOALS = true,

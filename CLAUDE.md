@@ -107,6 +107,20 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
   `WG.MetalBot.goal`.
 - **Notes + next steps:** `knowledge/bots/goal_system_2026-11-22.md`.
 
+**2026-11-23: KIDNAP_BOT, spy bots, crush, unit value (CORE_v4 gets crush + kidnap, no spies).**
+- **`candidates/KIDNAP_BOT`** = CORE_v4 + `bar_framework/kidnap.lua` (transport pool that lifts stunned enemies to a jail 600 out; rez bots reclaim
+  them in the transport; Shuriken strikes built but OFF) + `bar_framework/spy_bomb.lua` (cloaked corspy EMP bombs: radius 180 / stun 20 s from an
+  engine test, `tests/engine/spy_radius_test.py`; dive in when our army is near, blow walking in, army PUSH). 8 games vs CORE_v4, all lost on phi:
+  the spies win their fights but cost too much (a spy = 2.5 Pounders); user: "probably just not worth it".
+- **CORE_v4 keeps:** `SPY_BOMB = { SPIES = false }` = **CRUSH** only (every stunned enemy with our army near gets 2-6 units MOVEd in round it:
+  flanking, full laser damage, no escape) and `KIDNAP = { STRIKES = false, TRANS_N = 4 }` (picks up stunned enemies near home), both from 300 m/s.
+- **Eco lesson:** kidnap asking for 8 transports from minute 1 took the air lab from the nano block's air cons (income 357 vs 456 at 10:00 in
+  eco_sim); now gated at 300 m/s. Lane air labs (`LANE_AIR_LAB`) are off.
+- **Unit value (`bar_framework/unit_value.lua`, user's model):** a unit's worth = what it takes to make one per second (mexes for its metal,
+  winds for its energy, nanos for its build time), with the mex / wind / nano prices solved together (eigenvector; the base rebuilds itself in
+  LAMBDA ~75 s): 1 metal = 13.6 energy = 20.7 build time. Pounder 560, spy 1389, nano 721 (old metal + E/70: 257, 279, 276). Used by spy_bomb,
+  kidnap and the death ledger's `[DTH]` (not comparable with older `[DTH]` numbers); other decisions still use E/70.
+
 **2026-10-30 (superseded 10-31 for the army: machine, stances, support): `candidates/CORE_v4` is the main CORE** (`deploy.ps1` and `eco_sim.py` default to it): CORE_ROWS_ECO + support elements + the nano-column block (`NANO_COLS`, instead of the mex grids; second spine off), run by the raid-only machine `machines/v4_raid.lua` (T1_raid -> T1_5_raid -> t2_raid -> t3_late; raid_response still answers raids at home; T1_5_raid / t2_raid / t3_late give every group spam + scout support elements). `candidates/CORE_v4_ECO` = CORE_v4 at 0% army (pure-eco tests). **Default spawns are now `2816,1904;9472,10384`** (~400 elmos further in, so the block's 3 columns fit; `ecosim/physics.lua` START matches). **A game vs INACTIVE_BOT defaults to** `--server single`, 20 min, a replay and `METALBOT_DEATHMODE=neverend` (the army killed the idle commander at 11:50 otherwise; the match now quits cleanly after the score). `candidates/CORE_ROWS_ECO` is the OLD eco-rows baseline restored from commit d4f046a (grids, second spine, no support), with its machine `machines/rows_eco_legacy.lua`; it and RAID_BOT use stances from `stances/legacy/` (the user dropped them from the main list). The harness now copies `machines/` and `stances/` (recursively) into each match. Notes: `knowledge/bots/nano_cols_2026-10-30.md`.
 
 **2026-10-28: `candidates/CORE_ROWS_ECO` is the main CORE** (user, after a game where it beat him: it out-spent him 1.2x at 10:00 and 2.1x at 20:00); `deploy.ps1` and `eco_sim.py` default to it. New strategies are variants of it (config only, as for CORE). `candidates/CORE` stays as the older baseline (`order_check.py` still runs it). What it adds over CORE: rows that scale with cons (`SCALE_ROWS`), the air lab gated on income (`AIR_LAB_INCOME` 110 m/s from 5:00) or a float, a second spine behind the line started by line cons that finish a lane (`SECOND_SPINE`, `line_transition/spine2.lua`, `spine_set.lua`), `BLOCK_LAB_NANOS` 4 (a lab in a block per 4 nanos), `GUARD_NANOS` false (spine nanos never guard a lab, only park), and the `rows_default` machine (its `t1_push` node uses `raid_start`). `METALBOT_STARTPOS=close` = close positions. 2026-10-26: `candidates/CORE` was the baseline (README.md explains it and how to swap strategies). The v16 notes below are history.
