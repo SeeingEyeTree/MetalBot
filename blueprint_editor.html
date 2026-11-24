@@ -265,6 +265,7 @@ label { font-size: 12px; color: #8b949e; }
 <div id="toolbar">
   <div class="toolbar-group">
     <button id="btn-new">New</button>
+    <button id="btn-repo" title="Blueprints in the repo's blueprints/ folder (preloaded)">Repo…</button>
     <button id="btn-load">Load…</button>
     <button id="btn-save">Save…</button>
   </div>
@@ -384,6 +385,16 @@ label { font-size: 12px; color: #8b949e; }
   </div>
 </div>
 
+<!-- Repo blueprints (preloaded from blueprint_editor/blueprint_index.js) -->
+<div class="overlay hidden" id="modal-repo">
+  <div class="modal">
+    <h3>Repo Blueprints</h3>
+    <input id="repo-search" placeholder="Search…" style="width:100%;margin-bottom:6px">
+    <div class="scrollable-list" id="repolist"></div>
+    <div class="modal-actions"><button id="btn-repo-cancel">Cancel</button></div>
+  </div>
+</div>
+
 <!-- Import BAR – pick blueprint -->
 <div class="overlay hidden" id="modal-barlist">
   <div class="modal">
@@ -454,14 +465,17 @@ label { font-size: 12px; color: #8b949e; }
 <input type="file" id="fi-bar"        accept=".json"       style="display:none">
 <input type="file" id="fi-bldfile"    accept=".json"       style="display:none">
 
+<script src="blueprint_editor/blueprint_index.js" onerror="window.BP_INDEX=null"></script>
 <script>
 'use strict';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const CELL   = 24;   // px per cell at zoom 1
 const WU     = 16;   // world units per cell
 const MAX_UNDO = 60;
-const ARROWS = ['↑','→','↓','←'];
-const FACING_NAME = ['North','East','South','West'];
+// Spring facing: 0 = south (+z, down on this canvas), 1 = east, 2 = north, 3 = west (2026-11-23: was labelled 0 = North, so labs were drawn
+// facing the wrong way: Demonstrative.lua's T2 labs sat on the plants' real doors)
+const ARROWS = ['↓','→','↑','←'];
+const FACING_NAME = ['South','East','North','West'];
 const CAT_COLORS = [
   '#4a8f6b','#6b8f4a','#4a6b8f','#8f4a6b','#8f6b4a',
   '#4a8f8f','#8f8f4a','#6b4a8f','#4a4a8f','#8f4a4a',
@@ -1244,13 +1258,14 @@ function applyEditorJson(txt){
 }
 
 // ─── Import: Lua ──────────────────────────────────────────────────────────────
-function importLua(txt){
+function importLua(txt,name){
   const re=/\{[^}]*n\s*=\s*"([^"]+)"[^}]*x\s*=\s*(-?\d+)[^}]*z\s*=\s*(-?\d+)[^}]*f\s*=\s*(\d+)[^}]*\}/g;
   const entries=[]; let m;
   while((m=re.exec(txt))!==null) entries.push({n:m[1],x:+m[2],z:+m[3],f:+m[4]});
   if(!entries.length){ alert('No {n="...",x=N,z=N,f=N} entries found.'); return; }
 
   pushUndo(); state.placements=[];
+  if(name){ state.name=name; el('bp-name').value=name; }
   const unknown=new Set(); let order=1;
   for(const e of entries){
     let b=getBldByDef(e.n);
@@ -1263,7 +1278,7 @@ function importLua(txt){
   }
   if(unknown.size){ saveDB(); renderPalette(); }
   recomputeConflicts(); updateInspector(); centerView(); sched();
-  alert(`Imported ${entries.length} buildings.${unknown.size?`\nCreated ${unknown.size} placeholder(s): ${[...unknown].join(', ')}`:''}`);
+  if(!name) alert(`Imported ${entries.length} buildings.${unknown.size?`\nCreated ${unknown.size} placeholder(s): ${[...unknown].join(', ')}`:''}`);
 }
 
 // ─── Import: BAR JSON ─────────────────────────────────────────────────────────
@@ -1340,6 +1355,26 @@ el('btn-import-bar').onclick=async()=>{
   } else el('fi-bar').click();
 };
 
+// Repo blueprints: preloaded by blueprint_index.py
+function renderRepoList(){
+  const q=el('repo-search').value.toLowerCase(), list=el('repolist'); list.innerHTML='';
+  for(const bp of (window.BP_INDEX?.blueprints||[])){
+    if(q&&!bp.path.toLowerCase().includes(q)) continue;
+    const n=(bp.lua.match(/n\s*=\s*"/g)||[]).length;
+    const d=document.createElement('div'); d.className='list-item';
+    d.innerHTML=`<span class="li-name">${bp.path}</span><span class="li-meta">${n} entries</span>`;
+    d.onclick=()=>{ if(state.placements.length&&!confirm('Replace the current grid?')) return;
+      importLua(bp.lua,bp.path.replace(/\.lua$/,'').split('/').pop()); hideM('modal-repo'); };
+    list.appendChild(d);
+  }
+}
+el('btn-repo').onclick=()=>{
+  if(!window.BP_INDEX){ alert('blueprint_editor/blueprint_index.js not found: run python blueprint_index.py'); return; }
+  el('repo-search').value=''; renderRepoList(); showM('modal-repo'); el('repo-search').focus();
+};
+el('repo-search').oninput=renderRepoList;
+el('btn-repo-cancel').onclick=()=>hideM('modal-repo');
+
 el('btn-undo').onclick=undo;
 el('btn-redo').onclick=redo;
 el('btn-center-view').onclick=centerView;
@@ -1412,8 +1447,10 @@ async function init(){
   resizeCanvas();
   window.addEventListener('resize',resizeCanvas);
 
-  // Restore buildings handle
-  const bh=await idbLoad('bld-h');
+  // Buildings come preloaded from the repo (blueprint_index.py); a picked Bld File only applies when there is no preload
+  const pre=window.BP_INDEX?.buildings;
+  if(pre&&Array.isArray(pre.buildings)){ db=JSON.parse(JSON.stringify(pre)); el('s-bld-file').textContent='Bld: repo buildings.json (preloaded)'; }
+  const bh=pre?null:await idbLoad('bld-h');
   if(bh){ try{ if(await getPerm(bh,false)){ const txt=await readH(bh); db=JSON.parse(txt); if(!db.buildings) db.buildings=[]; dbHandle=bh; el('s-bld-file').textContent='Bld: '+bh.name; } }catch{} }
 
   // Restore BAR handle

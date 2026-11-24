@@ -21,7 +21,9 @@ end
 local MACRO = VFS.Include("LuaUI/Widgets/bar_framework/macro_runtime.lua")
 
 -- con #n (n >= 4) is queued ROW_GAP frames after the previous one came out, (and, with CON_FALLBACK_FRAMES, even with no money in the bank)
-local ROW_GAP, ROW_INCOME = setmetatable({ [2] = 20 * 30, [3] = 20 * 30 }, { __index = function() return 5 * 30 end }), { [2] = 20, [3] = 30 }
+-- user 2026-11-23: a little more gap on the last few opening cons (#6-#12: 12 s, was 5 s) -- the extra mex cons cost the army value an all-in needs.
+-- (eco_sim: 12 s for EVERY con from #6 on cut 20:00 income 5500 -> 4438; the rows keep adding cons all game, so only this window)
+local ROW_GAP, ROW_INCOME = setmetatable({ [2] = 20 * 30, [3] = 20 * 30 }, { __index = function(_, n) return ((n >= 6 and n <= 12) and 12 or 5) * 30 end }), { [2] = 20, [3] = 30 }
 
 MACRO.Install(widget, WG, {
     NAME        = "CORE_v4",
@@ -53,10 +55,11 @@ MACRO.Install(widget, WG, {
     -- slots free for Dragons and the proxy; the labs build only Dragons, air scouts, Demons, Behemoths and cons; the unit side culls fighters, Wasps,
     -- Shurikens and T1 army and sends everything else at the enemy.
     CAP_MODE = {},
+    DEFENCE_INTERRUPTS = {},       -- user 2026-11-23: standby cons drop Twin Guards / Viper pop-ups / AA at the forward spine and the nano columns when the units cannot hold a raid (bar_framework/defence_interrupts.lua)
     LINE_CONS_HIGH = true,         -- user 2026-11-08: the line's cons build at HIGH builder priority (first dibs on metal over the spine nanos)
     CMDR_TO_SPINE = true,          -- user 2026-10-27: the commander moves to the spine once its part of the row is done
     TICK_PHASE = 3,                -- 2026-11-22 (KPF 20): the macro's 10-frame tick runs 3 frames after the unit controller's planning frames
-    CMDR_HIDE = true,              -- 2026-11-22 (KPF 10): once the nano-column block is placed the commander hides at its far edge (jammer + 2 AA, cloak when an enemy is near)
+    CMDR_HIDE = true, CMDR_HIDE_AT = "spine",   -- user 2026-11-23: the commander hides behind the spine (better defended than the nano columns' edge)              -- 2026-11-22 (KPF 10): once the nano-column block is placed the commander hides at its far edge (jammer + 2 AA, cloak when an enemy is near)
     ARMY_SHARE_MAX = 0.8,          -- user 2026-10-29 (BM_akumar6 game: the share sat at 1.0 for 2.5 min and the income went flat): never more than 80% to the army, at least 20% eco
     -- 2026-11-08 (AREA_DEFENCE): v4_rows_raid with the wall stances (12 Incisors / 10 Brutes : 1 Pounder) and defended eco bursts (machines/v4_defence.lua)
     MACHINE    = "v4_demons",      -- user 2026-11-09: v4_defence with T3 = Demons in a line (+ AA when air is near), no Tzar groups; also on the first lab that builds Demons.  Was "v4_defence".
@@ -110,10 +113,17 @@ MACRO.Install(widget, WG, {
          NC_LAB_FEED = { R = 400, UTIL = 0.9 },   -- 2026-11-22 (KPF 27, user): more air = more nanos round the lab (fill its N-col rows, never park them), not more labs
          NC_LEAP = { FRONTS = 4, MOST_FRAC = 0.75, CREW = 3, PULL_UNTIL = 8, TRANSPORTS = 3, TRANSPORTS_MAX = 8, HOP_AT = 0.5, FILL = { income = 300 } },   -- user 2026-11-21: watch the leapfrog crews in game (eco_sim: ahead to ~10:00, behind 12-20 min; nano_cols/crews.lua)
          NC_PLAN = true, EP_RATIO = false,
+         LANE_CON_TO_SPINE = 3,   -- user 2026-11-23: idle line cons (lane done) help the forward spine grow (slot_spine WantsBuilders)
          NC_UNIT_FRAC = 0.55 },        -- user 2026-11-08 ("it was building the nano col larger than the unit cap would allow"): the block's eco budget 70% -> 55% of the cap   -- user 2026-11-04: the block's mex / energy choice by look-ahead (nano_cols/plan.lua); the energy push uses the same target (no fixed 15)   -- user 2026-11-01: one T1 air lab in the block from 280 m/s: the air lift's transports (Quakers / flak trucks to their groups) and more fighters   -- user 2026-10-31: a lab block holds TWO T2 air labs; up to 10 labs, 2 more while enemy air is near a raid (raidAir), 1 more while the bank floats over 45 s of income.  T2 earlier (600 -> 400 / 450) but wind goes on until 4 fusions stand (user 2026-10-30: E stalled and metal floated; eco_sim 4 seeds: income at 18:00 2591 vs 2520, metal float at 16:00 11.5k vs 13k)
     --     -- NC_BUILD_AFTER_NANOS 3 (user 2026-10-30; eco_sim: first block 7:46 -> 7:01) -- SPAM_LAB (user 2026-10-30): a T1 bot lab + 4 nanos on the line that makes Grunts for the army groups' spam element (line_transition/spam_lab.lua; unit_controller SUPPORT)   -- REZ_LAB: a T1 bot lab on the line for the rez floor (line_transition/rez_lab.lua)        -- a T2 bot lab on the line's last slots at 600 m/s (t2bot_lab.lua): T2 bot cons for the blocks
     -- SCOUT_LAB (SCOUT WING, user 2026-10-30): an air lab (from 7:00) + a vehicle lab (at 250 m/s), 2 nanos each, past the end of lane 4, that make only scouts, rebuilt when killed (line_transition/scout_lab.lua; unit_controller SCOUT_WING)
-    SPINE_CFG   = { CONS_MIN = 1, CONS_PER_INCOME = 500, CONS_MAX = 4, EARLY_CONS_LABS = 3, EARLY_CONS_UNTIL = 10 * 60 * 30, CON_CAP = 1, CON_CAP_UNTIL = 10 * 60 * 30, NANO_SHARE_CAP = 0.6, NANO_BUILD_UTIL = 0.45, LAB_MIN_NANOS = 2, CORE_NANOS = 2, GUARD_NANOS = false, BLOCK_LAB_NANOS = 4, RUSH_NANOS = false, RUSH_SHARE = 2, REBUILD_NANOS = true, FLOAT_MULT = 2.5, EARLY_CONS = 1, FIRST_VP = 2, FIRST_LAB_NANOS = 2, LAB_CANDIDATES = { "corlab", "corvp", "corap", "coravp", "coraap", "corgant" }, FRONT = 600, BLOCK_PITCH = 320, WAVE_SWAP = false, BLOCK_CONS = true, BLOCK_CON_UNITS = { "corcv" }, AIR_LABS = { coraap = true, corgant = true }, IDLE_LAB_T2 = true, BUILD_AHEAD = 0.5, NANO_UTIL_GATE = 0 },
+    SPINE_CFG   = { CONS_MIN = 1, CONS_PER_INCOME = 500, CONS_MAX = 4, EARLY_CONS_LABS = 3, EARLY_CONS_UNTIL = 10 * 60 * 30, CON_CAP = 1, CON_CAP_UNTIL = 10 * 60 * 30, NANO_SHARE_CAP = 0.6, NANO_BUILD_UTIL = 0.45, LAB_MIN_NANOS = 2, CORE_NANOS = 2, GUARD_NANOS = false, BLOCK_LAB_NANOS = 4, RUSH_NANOS = false, RUSH_SHARE = 2, REBUILD_NANOS = true, FLOAT_MULT = 2.5, EARLY_CONS = 1, FIRST_VP = 2, FIRST_LAB_NANOS = 2, LAB_CANDIDATES = { "corlab", "corvp", "corap", "coralab", "coravp", "coraap", "corgant" }, FRONT = 600, BLOCK_PITCH = 320, WAVE_SWAP = true, BLOCK_CONS = true, BLOCK_CON_UNITS = { "corcv" }, AIR_LABS = { coraap = true }, IDLE_LAB_T2 = true, BUILD_AHEAD = 0.5, NANO_UTIL_GATE = 0,
+        -- user 2026-11-23: the FORWARD SPINE (slot_spine GRID): small blocks (a T1 lab + 4 nanos) on a lattice growing toward the fighting / the
+        -- enemy's build power; T2 labs swap into the lanes, gantries into the crossings, nanos fill what the swaps empty (knowledge/bots/forward_spine_2026-11-23.md)
+        GRID = { COLS = 2 },
+        -- (user 2026-11-23, game 3's T3 swap took 3 min with no units made: WAVE_SWAP on = every lab the new stance drops keeps making the old
+        -- stance's units; corgant out of AIR_LABS = a T2 ground con from the spine's plants may place the gantry too, not only an air con)
+        PARK_FRONT = true },   -- user 2026-11-23: parked nanos are the ones furthest from where units are needed (a raid at home, else the front)
     -- SPINE_CFG (user 2026-11-08: "The bot lab that makes cons for the spine got blocked. Just remove it and use air cons for the t3 labs in the spine"): no T2
     -- bot lab in the spine's candidates and no T2 bot con as a block resident; the T3 lab is an AIR_LABS lab (a T2 air con places it, like the T2 air plant).
     -- SPINE_CFG (user 2026-10-27): GUARD_NANOS false = nanos in the spine are left alone (no guard of a lab), they are only parked to the army share; REBUILD_NANOS replaces nanos the enemy killed

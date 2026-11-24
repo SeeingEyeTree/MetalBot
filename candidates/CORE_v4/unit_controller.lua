@@ -30,7 +30,8 @@ UNIT.Install(widget, WG, {
     -- and handed back after; a threat checklist (ground raids, heavy ground, air-to-ground, nukes, long range) and a construction stub.  Raid_response answers
     -- air raids only.  mb.defence's def_* signals drive machines/v4_defence.lua's defended eco bursts.
     -- 2026-11-22 (KPF 6): scouts within 900 of the eco count full cost (raiding, not scouting), and the "worth answering" floor is 3 s of income (25..120)
-    AREA_DEFENCE = { THREATS = { FORT_R = 1200, SCOUT_RAID_R = 900, MIN_VALUE_INC_S = 3, MIN_VALUE_FLOOR = 25 } },   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
+    AREA_DEFENCE = { THREATS = { FORT_R = 1200, SCOUT_RAID_R = 900, MIN_VALUE_INC_S = 3, MIN_VALUE_FLOOR = 25 },
+        SPINE_AREA = true, NC_AREA = true, FAR_AIR = true, FAR_WALL_POUNDERS = false },   -- (2026-11-23: off -- in eco_sim it ordered 437 Pounders, the walls never filled, and the army want starved)   -- user 2026-11-23: the forward spine and the nano columns are areas (walls, air, the macro's defence interrupts); FAR_AIR: a raid on the nano columns the ground cannot reach in time -> air   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
       -- (ARMY = { GROUP_NEAR_R = 2000 }, raid-group units near our eco borrowed too, was tried 2026-11-19: ledger 1.04, the borrowed army traded 0.81 -- off)   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
     -- PROXY_ARMY (user 2026-11-08, the proxy base): when the macro side picks a proxy spot, 2 raid groups stop raiding and take it (clear scouts, hold a
     -- line in front of it); the nanos are flown in once they hold it.  area_defence then defends the spot as an area of its own (its own walls, a third of the air).
@@ -84,7 +85,7 @@ UNIT.Install(widget, WG, {
     -- defend are a waste"): groups go out, their support is flown to them (AIR_LIFT, bar_framework/air_lift.lua: Quakers / flak trucks far from their group
     -- go by air transport to 800 behind it).  SUPPORT_FIRST: a new AA unit goes to the elements once the base screen has 2, short elements take the old
     -- GROUND_AA escorts, element AA gets no range_kite (MOVE only, air targets first).  SUPPORT_OFF_GRACE_S: an element switched off keeps its units 2 min.
-    SUPPORT = { raid = { aa = { when_air = true, n_t1 = 12, n_t2 = 6, n_arty = 2, n_arty_air = 6, MOVE = true, CHASE_R = 900 },   -- CHASE_R 2026-11-22 (KPF 9)
+    SUPPORT = { raid = { aa = { when_air = true, n_t1 = 12, n_t2 = 6, n_arty = 2, n_arty_air = 6, MOVE = true, CHASE_R = 900, per_air = 1.0, n_min = 2 },   -- per_air (user 2026-11-23): AA metal = 1x the enemy air near the group (39 Lashers by 9:00 in game 3)   -- CHASE_R 2026-11-22 (KPF 9)
                          -- user 2026-11-02 ("the quakers did exactly what I wanted ... they just might not be the right unit"): "stopping power" -- 2 Tzars per
                          -- group (support/stop.lua: support/arty.lua's behaviour, SET_TARGET on the densest clump in range; heavy transports lift them).
                          -- The Quaker element is kept: arty = { n = 5, groups = 3, from_income = 300 } in place of stop brings it back.
