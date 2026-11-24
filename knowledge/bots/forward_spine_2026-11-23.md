@@ -186,3 +186,30 @@ Medians; the means are in brackets.
 - No interrupt fired there: the raids were assigned to main.
 - Fix: area_defence `FAR_WALL_POUNDERS` (on in CORE_v4) asks the labs (lab_orders "defence:far_wall") for the Pounders the far walls lack.
 - **Open:** a new Pounder joins the nearest area's walls, so the spine's walls fill before the nano columns'.
+
+## Round 4: the swaps (user: fixes 1 + 2; cap mode untouched, tests raise the cap: `--phys MAX_UNITS=10000`)
+
+**Why the swaps were slow** (stance walk test `candidates/CORE_v4_STANCES` + `machines/test_random.lua`):
+- **T2:** the T2 labs themselves stood in ~15-25 s. Two things held the units back:
+  - the old labs on the previous stance's units took most of the army budget (18 vehicle plants vs 1-3 new T2 plants);
+  - lane spots were blocked by units standing in them.
+- **T3:** the gantry jobs waited for a con.
+  - The T1 vehicle con can't place a gantry, and the spine never ordered a T2 con, because the float con cap counted its 5 T1 cons.
+  - The "air con ordered" went to the line's T1 air lab, whose cons can't place a gantry either.
+  - The 17 T2 air cons at the nano columns all belonged to non-preemptable jobs.
+  - T2 and T1 air labs filled the lanes of every gantry column.
+
+**Fixes:**
+- **Budget reserve** (`lab_rules` `PREV_RESERVE_S` 8): a previous-stance pick only spends what the new stance's labs leave in the bucket, at least 8 s of army income.
+- **Cons past the cap:** a spine job waiting for a con type none of the spine's cons is orders it past `CON_CAP` / `EARLY_CONS`.
+- **A held gantry con** (`slot_spine` `HOLD_T3_CON`): a con-broker job "spinet3" (prio 150, above the nano columns' jobs) holds an air con that can place the gantry while the plan wants one, and gives it to the gantry jobs. Plus `TakeConHard`, a preempting take.
+- **Lanes:** while a gantry is wanted, lanes next to a free crossing take no T2 or air lab. Once the con is held, a gantry may clear lane labs the plan still needs.
+
+**Result** (4 seeds):
+- The gantry con is held by 16:01-16:20.
+- The first gantry stands at 17:01-17:34 (was 19:11-19:16); each takes 23-65 s from job to standing; 3-4 stand by 20:00.
+- Demons only 6-15 by 20:00. The old labs keep the army up with Brutes.
+- Army spend vs baseline: 16:00 286 / 506, 18:00 380 / 492.
+- `order_check`: the other 5 bots are identical.
+
+**T2 bot lab:** back in CORE_v4's `LAB_CANDIDATES`. `t2_skuttle` now builds Skuttles; before, it built none, because no spine lab could make them.
