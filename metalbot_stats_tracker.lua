@@ -11,7 +11,10 @@
 --   [TRK] eco    metal/energy stored, income, pull, waste, stall/float fractions, unit cap
 --   [TRK] units  counts + metal value per role, build power, idle build power, AA/ground
 --                capability of what is standing
---   [TRK] army   n mv hp spread dist_base groups main_share comp=name:count,...
+--   [TRK] army   n mv hp spread dist_base groups main_share fwd_frac deep_frac comp=name:count,...
+--                (fwd_frac / deep_frac: share of the army's value more than 0.5 / 0.75 of the way from our start to the foe's -- tempo.py)
+--                army_speed (value-weighted mean speed of the ground army, elmo/s), scout_n (our scouts standing: fast cheap armed units
+--                and unarmed air scouts), fwd_contact_frac (share of army value in the enemy half within 1000 of a visible enemy)
 --   [TRK] cmdr   commander hp, distance from base, enemies/friends/AA/anti-nuke near it
 --   [TRK] intel  visible enemies (air/ground/nuke/lrpc), radar-only blips (moving, decodable),
 --                map LOS/radar/explored
@@ -60,10 +63,17 @@
 --   fresh_home/corridor/enemy/mex   age-weighted knowledge of each zone, 0-1 (-1 = no such zone);
 --                   enemy start from start positions if readable, else mirrored (init foe_src)
 --   believed_n/mv   enemy units seen in the last MEMORY_FRAMES and not seen to die
+--   intruder_mv / intruder_near_mv / intruder_scout_mv   visible ARMED mobile enemies (armed scouts included, unarmed air scouts
+--                   not) in OUR half (along < 0.5);
+--                   the part within NEAR_BASE; the scout part.  intruder_groups = fronts (intruders linked within 800).
+--   defending_mv    our army value within 800 of an intruder; defending_big_frac = its share at the biggest front   (tempo.py)
+--   fronts          the biggest 8 fronts: x/z/intruder value/our army answering it, ";"-separated ("-" = none)
 --   arrivals_n / arrivals_warned_n / lead_med   armed enemies that reached NEAR_BASE; how many
 --                   had been contacted (LOS or radar) >= WARN_LEAD frames earlier; median lead
 -- Surprise (combat row):
 --   lost_unseen_n/mv   enemy-attributed losses whose killer was not in sight in the last SEEN_RECENT
+--   lost_fwd_mv / lost_home_mv   enemy-attributed losses in the enemy half / our half; kills_fwd_mv / kills_home_mv the same for kills
+--                      seen; lost_to_scouts_mv   enemy-attributed losses to scouts   (tempo.py)
 --   lost_noattr_n/mv   finished units lost with NO attacker: self-destructs, or kills whose
 --                      attacker the engine hid from this process (diagnostic; see scoring.md)
 --
@@ -354,6 +364,69 @@ local function groupStats(pos)
     return groups, biggest / n
 end
 
+-- ── Tempo helpers (2026-11-24, tracking_log #5; tempo.py reads the fields) ──────
+-- along(x, z): 0 at our start, 1 at the foe's start (projection on the line between them).  "Our half" = along < 0.5.
+-- A scout: a fast, cheap, non-builder mobile unit (corfav / armfav / armflea), or an unarmed flying non-transport (corfink / armpeep).
+-- Scouts count as intruders and as army for tempo (user: "you can definitely use scouts to get tempo").
+local TEMPO_LINK    = 800      -- elmos: intruders this close are one front; our army this close to an intruder is "defending"
+local TEMPO_CONTACT = 1000     -- elmos: an army unit in the enemy half this close to a visible enemy is "in contact"
+local scoutCache = {}
+local function isScout(defID)
+    local c = scoutCache[defID]
+    if c ~= nil then return c end
+    local d = UnitDefs[defID]
+    c = false
+    if d and d.canMove and not d.isBuilder and not isCommanderDef(d) then
+        local armed = d.weapons and #d.weapons > 0
+        if armed then c = (d.metalCost or 0) <= 60 and (d.speed or 0) >= 110
+        elseif d.canFly then c = not (d.transportCapacity and d.transportCapacity > 0) and (d.metalCost or 0) <= 150 end
+    end
+    scoutCache[defID] = c
+    return c
+end
+local function alongOf(x, z)
+    local ax, az = (foeX or startX) - startX, (foeZ or startZ) - startZ
+    local l2 = ax * ax + az * az
+    if l2 <= 0 then return 0 end
+    return ((x - startX) * ax + (z - startZ) * az) / l2
+end
+-- cells of `cell` elmos -> list of points {x, z, ...}; near(grid, x, z, r) -> true if any point is within r (r <= cell)
+local function gridOf(pts, cell)
+    local g = { cell = cell }
+    for i = 1, #pts do
+        local p = pts[i]
+        local k = math.floor(p[1] / cell) * 4096 + math.floor(p[2] / cell)
+        local b = g[k]
+        if not b then b = {}; g[k] = b end
+        b[#b + 1] = p
+    end
+    return g
+end
+local function gridNearest(g, x, z, r)
+    local cell = g.cell
+    local gx, gz = math.floor(x / cell), math.floor(z / cell)
+    local best, bd = nil, r * r
+    for dx = -1, 1 do
+        for dz = -1, 1 do
+            local b = g[(gx + dx) * 4096 + (gz + dz)]
+            if b then
+                for i = 1, #b do
+                    local p = b[i]
+                    local ex, ez = p[1] - x, p[2] - z
+                    local d2 = ex * ex + ez * ez
+                    if d2 <= bd then best, bd = p, d2 end
+                end
+            end
+        end
+    end
+    return best
+end
+-- the army snapshot shares this with snapshotIntel (same frame): our army units {x, z, mv}
+local tempoArmy = {}
+-- cumulative, by half (combat row): enemy-attributed losses and kills seen
+local tempoLoss = { fwd = 0, home = 0, scouts = 0 }
+local tempoKill = { fwd = 0, home = 0 }
+
 -- ── Radar blips ──────────────────────────────────────────────────────────────
 -- A radar-only contact has no unit type, but if it moves its speed can be measured, and every
 -- unit type has a known speed.  Several types share a speed, so the answer is a LIST: treat it
@@ -630,6 +703,12 @@ function widget:UnitDestroyed(unitID, unitDefID, teamID, attackerID, attackerDef
         end
         local x, _, z = Spring.GetUnitPosition(unitID)
         if x then lost.distSum = lost.distSum + dist2d(x, z, startX, startZ) end
+        if byEnemy then                                           -- tempo: where our enemy-attributed losses happen, and to what
+            if x then
+                if alongOf(x, z) > 0.5 then tempoLoss.fwd = tempoLoss.fwd + mv else tempoLoss.home = tempoLoss.home + mv end
+            end
+            if attackerDefID and isScout(attackerDefID) then tempoLoss.scouts = tempoLoss.scouts + mv end
+        end
         -- Only an enemy kill is a "loss" milestone: the bot reclaims its own buildings.
         if byEnemy then event(f, "first_loss", "def=" .. name(unitDefID)) end
     else
@@ -637,6 +716,11 @@ function widget:UnitDestroyed(unitID, unitDefID, teamID, attackerID, attackerDef
         if attackerTeamID == myTeam and not Spring.AreTeamsAllied(teamID, myTeam) then
             -- Only fires for kills of units this process could see; it is a lower bound.
             kills.n, kills.mv = kills.n + 1, kills.mv + cost(unitDefID)
+            local kx, _, kz = Spring.GetUnitPosition(unitID)
+            if kx then
+                if alongOf(kx, kz) > 0.5 then tempoKill.fwd = tempoKill.fwd + cost(unitDefID)
+                else tempoKill.home = tempoKill.home + cost(unitDefID) end
+            end
             event(f, "first_kill")
         end
     end
@@ -1216,6 +1300,23 @@ local function snapshotUnits(f)
     local csG, csA = 0, 0
     local armyAir, armyGnd, defAir, defGnd, aaDedicated = 0, 0, 0, 0, 0
     local armyPos, comp = {}, {}
+    -- TEMPO (2026-11-24, tracking_log #5): the share of the army's value in the enemy half / deep (along the line from our start to the foe's
+    -- start: > 0.5 / > 0.75 of the way) -- where the army is, not where its centre is (units at home pulled the centre back)
+    local fwdMv, deepMv = 0, 0
+    -- tempo (2026-11-24, second pass): ground speed (value-weighted), scouts standing, and the share of army value in the enemy half
+    -- within TEMPO_CONTACT of a visible enemy unit or building (fighting, not standing)
+    local spdSum, spdMv, scoutN, contactMv = 0, 0, 0, 0
+    local visPts = {}
+    for _, eu in ipairs(enemyUnits()) do
+        if Spring.GetUnitDefID(eu) then
+            local ex, _, ez = Spring.GetUnitPosition(eu)
+            if ex then visPts[#visPts + 1] = { ex, ez } end
+        end
+    end
+    local visGrid = gridOf(visPts, TEMPO_CONTACT)
+    tempoArmy = {}
+    local tAx, tAz = (foeX or startX) - startX, (foeZ or startZ) - startZ
+    local tL2 = tAx * tAx + tAz * tAz
     local facPos, aaPos, antiPos = {}, {}, {}   -- for coverage of factories / commander
     local fighters, siloN, lrpcN, antiN = 0, 0, 0, 0
     local ab = newAbility()
@@ -1239,6 +1340,7 @@ local function snapshotUnits(f)
                     abilityCollect(ab, uid, defID, role, f)
                     if role == "factory" and techLevel(defID) >= 2 then t2 = t2 + 1 end
 
+                    if role == "utility" and isScout(defID) then scoutN = scoutN + 1 end
                     if role == "con" or role == "nano" or role == "factory" then
                         local buildSpeed = UnitDefs[defID].buildSpeed or 0
                         local idle = isIdle(uid, role)
@@ -1291,7 +1393,19 @@ local function snapshotUnits(f)
                         if x then
                             cx, cz = cx + x, cz + z
                             armyPos[#armyPos + 1] = {x, z}
+                            tempoArmy[#tempoArmy + 1] = { x, z, cost(defID) }
+                            if tL2 > 0 then
+                                local along = ((x - startX) * tAx + (z - startZ) * tAz) / tL2
+                                if along > 0.5 then
+                                    fwdMv = fwdMv + cost(defID)
+                                    if gridNearest(visGrid, x, z, TEMPO_CONTACT) then contactMv = contactMv + cost(defID) end
+                                end
+                                if along > 0.75 then deepMv = deepMv + cost(defID) end
+                            end
                         end
+                        local ud = UnitDefs[defID]
+                        if not ud.canFly then spdSum, spdMv = spdSum + (ud.speed or 0) * cost(defID), spdMv + cost(defID) end
+                        if isScout(defID) then scoutN = scoutN + 1 end
                         local un = UnitDefs[defID].name
                         comp[un] = (comp[un] or 0) + 1
                     end
@@ -1361,8 +1475,11 @@ local function snapshotUnits(f)
     for i = 1, math.min(6, #names) do top[i] = names[i] .. ":" .. comp[names[i]] end
     local groups, mainShare = groupStats(armyPos)
     emit("army", f, string.format(
-        "n=%d mv=%.0f hp=%.2f spread=%.0f dist_base=%.0f groups=%d main_share=%.2f cs_g=%.0f cs_a=%.0f comp=%s",
+        "n=%d mv=%.0f hp=%.2f spread=%.0f dist_base=%.0f groups=%d main_share=%.2f cs_g=%.0f cs_a=%.0f fwd_frac=%.3f deep_frac=%.3f "
+        .. "army_speed=%.0f scout_n=%d fwd_contact_frac=%.3f comp=%s",
         armyN, armyMv, armyN > 0 and hpSum / armyN or 0, spread, distBase, groups, mainShare, csG, csA,
+        armyMv > 0 and fwdMv / armyMv or 0, armyMv > 0 and deepMv / armyMv or 0,
+        spdMv > 0 and spdSum / spdMv or 0, scoutN, armyMv > 0 and contactMv / armyMv or 0,
         #top > 0 and table.concat(top, ",") or "-"))
 
     -- The commander: losing it ends the game, so how exposed is it?
@@ -1399,10 +1516,18 @@ end
 local function snapshotIntel(f)
     local visN, visMv, visAir, visAirMv, visGnd, near, closest = 0, 0, 0, 0, 0, 0, -1
     local visNuke, visLrpc = 0, 0
+    local intr = {}                           -- tempo: visible armed mobile enemies (scouts included) in our half
     for _, uid in ipairs(enemyUnits()) do
         local defID = Spring.GetUnitDefID(uid)   -- nil for radar-only blips
         if defID then
             local d = UnitDefs[defID]
+            -- armed mobile units only: unarmed air scouts (corfink / armpeep) are NOT intruders (user 2026-11-25: they made every
+            -- passing scout a "front"); armed ground scouts (corfav / armflea) are role army and count, flagged as scouts
+            local sc = isScout(defID)
+            if roleOf(defID) == "army" then
+                local ix, _, iz = Spring.GetUnitPosition(uid)
+                if ix and alongOf(ix, iz) < 0.5 then intr[#intr + 1] = { ix, iz, cost(defID), sc } end
+            end
             visN, visMv = visN + 1, visMv + cost(defID)
             local sk = stratOf(defID)
             if sk == "nuke" then visNuke = visNuke + 1 elseif sk == "lrpc" then visLrpc = visLrpc + 1 end
@@ -1438,17 +1563,89 @@ local function snapshotIntel(f)
     local leads = {}
     for i = 1, #arrivals.leads do leads[i] = arrivals.leads[i] end
     table.sort(leads)
+    -- tempo: intruder value, fronts (intruders linked within TEMPO_LINK), and our army answering them (within TEMPO_LINK of one),
+    -- with the share of that response in its biggest front
+    local iMv, iNear, iScout = 0, 0, 0
+    for i = 1, #intr do
+        local p = intr[i]
+        iMv = iMv + p[3]
+        if p[4] then iScout = iScout + p[3] end
+        if dist2d(p[1], p[2], startX, startZ) <= NEAR_BASE then iNear = iNear + p[3] end
+    end
+    local iGrid = gridOf(intr, TEMPO_LINK)
+    local front, nFronts = {}, 0
+    for i = 1, #intr do
+        if not front[intr[i]] then
+            nFronts = nFronts + 1
+            front[intr[i]] = nFronts
+            local stack = { intr[i] }
+            while #stack > 0 do
+                local p = table.remove(stack)
+                local cell = iGrid.cell
+                local gx, gz = math.floor(p[1] / cell), math.floor(p[2] / cell)
+                for dx = -1, 1 do
+                    for dz = -1, 1 do
+                        local b = iGrid[(gx + dx) * 4096 + (gz + dz)]
+                        if b then
+                            for j = 1, #b do
+                                local q = b[j]
+                                if not front[q] and dist2d(p[1], p[2], q[1], q[2]) <= TEMPO_LINK then
+                                    front[q] = nFronts
+                                    stack[#stack + 1] = q
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local defMv, byFront, bigMv = 0, {}, 0
+    if #intr > 0 then
+        for i = 1, #tempoArmy do
+            local a = tempoArmy[i]
+            local q = gridNearest(iGrid, a[1], a[2], TEMPO_LINK)
+            if q then
+                defMv = defMv + a[3]
+                local k = front[q]
+                byFront[k] = (byFront[k] or 0) + a[3]
+                if byFront[k] > bigMv then bigMv = byFront[k] end
+            end
+        end
+    end
+    -- per front (biggest 8 by value): centre x / z, intruder value, our army answering it -- tempo.py follows each front over time
+    -- (raid episodes per front, response lag, hit and run)
+    local fx, fz, fm = {}, {}, {}
+    for i = 1, #intr do
+        local k = front[intr[i]]
+        fx[k] = (fx[k] or 0) + intr[i][1] * intr[i][3]
+        fz[k] = (fz[k] or 0) + intr[i][2] * intr[i][3]
+        fm[k] = (fm[k] or 0) + intr[i][3]
+    end
+    local fl = {}
+    for k = 1, nFronts do
+        if (fm[k] or 0) > 0 then fl[#fl + 1] = k end
+    end
+    table.sort(fl, function(a, b) return fm[a] > fm[b] end)
+    local fparts = {}
+    for i = 1, math.min(8, #fl) do
+        local k = fl[i]
+        fparts[i] = string.format("%.0f/%.0f/%.0f/%.0f", fx[k] / fm[k], fz[k] / fm[k], fm[k], byFront[k] or 0)
+    end
     local fr = freshness(f)
     emit("intel", f, string.format(
         "vis_n=%d vis_mv=%.0f vis_air=%d vis_air_mv=%.0f vis_ground=%d vis_nuke=%d vis_lrpc=%d "
         .. "near_base=%d closest=%.0f first_seen=%d los_frac=%.3f radar_frac=%.3f explored_frac=%.3f "
         .. "blip_n=%d blip_moving=%d blip_cands_avg=%.1f "
         .. "fresh_home=%.3f fresh_corridor=%.3f fresh_enemy=%.3f fresh_mex=%.3f "
-        .. "believed_n=%d believed_mv=%.0f arrivals_n=%d arrivals_warned_n=%d lead_med=%d",
+        .. "believed_n=%d believed_mv=%.0f arrivals_n=%d arrivals_warned_n=%d lead_med=%d "
+        .. "intruder_mv=%.0f intruder_near_mv=%.0f intruder_scout_mv=%.0f intruder_groups=%d defending_mv=%.0f defending_big_frac=%.3f "
+        .. "fronts=%s",
         visN, visMv, visAir, visAirMv, visGnd, visNuke, visLrpc, near, closest, firstSeenEnemy,
         losFrac, radarFrac, exploredFrac, bN, bMove, bCandN > 0 and bCand / bCandN or 0,
         fr("home"), fr("corridor"), fr("enemy"), fr("mex"),
-        belN, belMv, arrivals.n, arrivals.warned, #leads > 0 and leads[math.ceil(#leads / 2)] or 0))
+        belN, belMv, arrivals.n, arrivals.warned, #leads > 0 and leads[math.ceil(#leads / 2)] or 0,
+        iMv, iNear, iScout, nFronts, defMv, defMv > 0 and bigMv / defMv or 0, #fparts > 0 and table.concat(fparts, ";") or "-"))
 end
 
 local function snapshotCombat(f)
@@ -1465,7 +1662,8 @@ local function snapshotCombat(f)
         .. "lost_dist_base=%.0f lost_cons=%d lost_to_air=%d cons_alive=%d "
         .. "pm_deaths=%d pm_isolated=%d pm_support_avg=%.1f "
         .. "kills_seen_n=%d kills_seen_mv=%.0f dmg_dealt=%.0f dmg_recv=%.0f "
-        .. "lost_unseen_n=%d lost_unseen_mv=%.0f lost_noattr_n=%d lost_noattr_mv=%.0f killers=%s",
+        .. "lost_unseen_n=%d lost_unseen_mv=%.0f lost_noattr_n=%d lost_noattr_mv=%.0f "
+        .. "lost_fwd_mv=%.0f lost_home_mv=%.0f kills_fwd_mv=%.0f kills_home_mv=%.0f lost_to_scouts_mv=%.0f killers=%s",
         lost.n, lost.mv, lost.army_n, lost.army_mv, lost.eco_n, lost.eco_mv,
         lost.enemy_n, lost.enemy_mv, lost.enemy_eco_n, lost.enemy_eco_mv,
         lost.enemy_army_n, lost.enemy_army_mv,
@@ -1473,6 +1671,7 @@ local function snapshotCombat(f)
         pm.n, pm.iso, pm.n > 0 and pm.support / pm.n or 0,
         kills.n, kills.mv, s.damageDealt or 0, s.damageReceived or 0,
         lost.unseen_n, lost.unseen_mv, lost.noattr_n, lost.noattr_mv,
+        tempoLoss.fwd, tempoLoss.home, tempoKill.fwd, tempoKill.home, tempoLoss.scouts,
         #top > 0 and table.concat(top, ",") or "-"))
 end
 

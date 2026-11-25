@@ -121,6 +121,12 @@ def summary(path):
                 print(f"   {names[t]}: eco payback {LR.alloc_text(al)}")
     except Exception as ex:
         print(f"   (eco payback: {ex!r})")
+    try:                                    # tempo: how early / how far forward a side plays (tempo.py, knowledge/tracking_log.md #5)
+        import tempo as TP
+        for t in (0, 1):
+            print("   " + TP.text(r, t, names[t]))
+    except Exception as ex:
+        print(f"   (tempo: {ex!r})")
 
 
 if __name__ == "__main__":

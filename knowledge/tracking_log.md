@@ -110,3 +110,72 @@ Keep it light: a measure that does not separate before from after on real runs i
   - The tracker's `labs` row (`name#id=util/helpBP` per lab, every eco row) found the spine's T1 labs idle half the time with 1.4-5.8k BP
     of help (KPF 44).
 
+
+## 3. A state machine silently rejected: the bot played its fallback share (2026-11-24, CORE_T1G)
+- **Problem.** From game 6 on, CORE_T1G banked 16-66k metal at 14-18 min (318k at 20:00) with its labs ~35% busy, and built only ~12% more
+  army than CORE_1121 while spending 1.6x the metal.
+- **Root cause.** `machines/t1_goals.lua`: the eco / defended-burst EDGES were commented out but their NODES were left in.
+  `fsm.lua` rejects a machine with an unreachable node (`[FSM] ERROR share_machine: node 'eco_burst' is unreachable` ->
+  `machine 't1_goals' rejected; using the CFG switch options`), so the bot ran macro_runtime's fallback: the `match_enemy` share hook
+  (0.05-0.24 instead of the machine's 0.7) and the `PLAN` stances (no goal posture -> stance mapping).
+- **Why nothing flagged it:** something did -- `match_summary.py` prints `** ... state machine NOT loaded -- playing the fallback stance
+  options **` (games 6 and 10; game 5: `machine 't1_goals' loaded`).  It was not run on those games: the session read results through a
+  digest script that filtered the `[FSM]` rows.  Not acted on.
+- **Fix.** The two dead nodes removed.  eco_sim (seed 1, 18 min): `[FSM] machine 't1_goals' loaded`, share 0.75-0.8 (was 0.05-0.24),
+  bank 2-7k at 14-17 min (was 49-247k); army m/s vs the slimegirl baseline (`army_baseline.py`) 1.36-1.72x at 10-14 min, 0.98-0.99 at 16-18.
+- **Measure.** The existing one: `match_summary.py` (FSM_OK_RE / FSM_BAD_RE).  Lesson: run `match_summary.py` on every game result
+  after editing a machine, before reading anything else (games 6-11 of the T1G series are not results of the config they were meant to test).
+
+## 2026-11-24: CORE_T1G's army got 20-25% of the spend at a 60-80% share -- the forward spine grew one block a minute
+- **Problem:** vs CORE_1121 the bot out-earned it but only matched its army (the user: "it seems to just be matching when it could way out
+  spend").
+- **Root cause:** slot_spine GRID opens blocks fast only while metal floats (it never did: the nano columns spend everything), plus a 1-con cap
+  to 10:00. At 17:40, 60 spine nanos stood against a need of 242. The share governor sat at ECO PAUSED with its boost at the maximum all game,
+  and the nano columns do not honour the pause.
+- **Measure (existing):** `python army_baseline.py ecosim/runs/<tag>` flags it (0.56x the baseline's army spend at 16:00); the governor's `[SG]`
+  `realized=` row shows the slide in a real game.
+- **Fix:** `GRID.SHORT_GROW` + more spine cons (CORE_T1G).
+- **Before -> after:** eco_sim army spend 0.56x -> 0.93x at 16:00, 0.96x -> 1.37x at 18:00. Real games L1 / L2: spent 715-835k by 18:00, enemy
+  eco lost 75-77k (was 10-36k).
+
+## 5. The bot ran without tempo, and nothing measured tempo (2026-11-24/25, CORE_T1G)
+- **Problem.** CORE_T1G got much stronger once it started fast, ran several squads at once and raided with MOVE only, with no better units.
+  phi, army value and eco measures could not say why. The user calls it tempo: "forcing the enemy to respond to you and creating problems
+  for them ... fighting as much as it realistically can".
+- **Root cause (old bot).** It raided with one or two groups that kept returning to the same front, and left the enemy long quiet
+  stretches to eco in. Its forward units mostly stood (contact 22-31% of the forward army against DRAGON_ECO), and against CORE_1121 its
+  kills were half army.
+- **Why nothing flagged it.** Every existing measure counts value (army, eco, trades). None counts initiative, simultaneous fronts, the
+  enemy's free time, or whether forward units are fighting.
+- **Measures (`tempo.py`, printed by `match_summary.py`; tracker fields `intruder_*`, `intruder_groups`, `fronts`, `defending_*`,
+  `fwd_contact_frac`, `army_speed`, `scout_n`, `lost_fwd_mv` / `lost_home_mv`, `kills_fwd_mv` / `kills_home_mv`, `lost_to_scouts_mv`;
+  `unit_value_report.py` for replays).**
+  - **Kept** (separates old -> new in both pairs, humans at or past the new bot): **the foe's free time**, i.e. 30-s samples with no
+    armed intruder **that the foe can see** in its half, 4-14 min.
+    - The full-view audit: in full view every side is present in the enemy half almost all the time (free time 60 s in every game).
+      So this measures how much of our presence is close enough to be SEEN: the same finding as the forward army's contact share.
+    - The numbers:
+    - total: DRAGON 270 -> 180 s, CORE_1121 120 -> 90 s; human 90 s; slimegirl 0 s;
+    - longest: 180 -> 150 s, 90 -> 60 s; human 60 s; slimegirl 0 s.
+  - **Human vs bot only** (reported, not used to judge old / new):
+    - fronts at once (slimegirl 4.1 vs CORE_v4 1.7);
+    - raids per minute;
+    - initiative;
+    - the forward army's contact;
+    - fwd_trade;
+    - growth_hit (the human's raids cut DRAGON_ECO's income growth by 59 m/s per minute against trend; the bot's did not);
+    - Layer 2's kill-target split (eco / build power / commander: slimegirl 46% vs CORE_v4 5%).
+  - **Do not separate:** slack (the bank), response lag (0 everywhere), credit per tempo-second built.
+  - Details: `knowledge/sessions/tempo_2026-11-24.md`.
+
+## 6. Replay rebuilds of lobby games read through the enemy's eyes (2026-11-25, `single_client.py`)
+- **Problem.** The first tempo card said the user's army (hum1) was 78% forward and 77% in contact. The full view showed 56% forward,
+  with 45% of the forward army fighting.
+- **Root cause.** The single-client shim, which `replay_logs.py` uses to fog each team, used the team number as its allyteam. In hum1 the
+  lobby numbered them the other way (team 0 = allyteam 1). So each team saw its own units only where the enemy saw them, and saw the
+  enemy's base as its own.
+- **Measure.** The cross-check that caught it: the tracker's own army count (`army` row `n`) against the order log's full-view `S` rows
+  for the same team and minute (4-47 vs 14-240 units). It is worth repeating on any rebuilt lobby game:
+  `[TRK] init` with `fullview=0` and an army count far below the order log's means fogging is wrong.
+- **Fix.** The shim takes the allyteam from `Spring.GetTeamInfo`. hum1 after the fix: army 42% forward, contact 21% (of the whole army).
+  Earlier rebuilds of lobby games with swapped numbering are suspect (tracker, ledger and state-dump rows); the order log is not.

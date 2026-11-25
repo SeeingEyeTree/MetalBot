@@ -159,6 +159,23 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 - **Open:** KPF 47 (heavy group control), KPF 48 (rez bots nearest-first + repair).
 - **Notes:** `knowledge/sessions/t1_goals_2026-11-23.md`.
 
+**2026-11-24/25: tempo measures (report only; no bot change).**
+- **Card and bank:** `tempo.py` (printed by `match_summary.py`). Compare games side by side with
+  `python tempo.py a.json:TEAM:LABEL ...`.
+- **Unit ledger:** `unit_value_report.py <order_log infolog> --result <tracker result.json>`, for replays.
+- **New tracker fields:**
+  - `army` row: `fwd_contact_frac`, `army_speed`, `scout_n`;
+  - `intel` row: `intruder_*`, `intruder_groups`, `fronts`, `defending_*`;
+  - `combat` row: `lost_fwd_mv` / `lost_home_mv`, `kills_fwd_mv` / `kills_home_mv`, `lost_to_scouts_mv`.
+- **Intruders** are armed mobile units only (no air scouts).
+- **What separates:**
+  - **the foe's free time** (no armed intruder it can SEE in its half) separates old -> new and the humans. The full-view audit:
+    every side is present in the enemy half almost all the time; what differs is how close it gets (the same finding as contact);
+  - fronts at once, the forward army's contact, and the kill split onto eco / build power separate humans from bots.
+- **Notes:** `knowledge/sessions/tempo_2026-11-24.md`, tracking_log #5 / #6.
+- **Fog fix:** `single_client.py`'s shim now takes each team's allyteam from `Spring.GetTeamInfo`. A lobby replay with swapped numbering
+  (hum1) had every rebuilt tracker reading through the ENEMY's eyes.
+
 **2026-10-30 (superseded 10-31 for the army: machine, stances, support): `candidates/CORE_v4` is the main CORE** (`deploy.ps1` and `eco_sim.py` default to it): CORE_ROWS_ECO + support elements + the nano-column block (`NANO_COLS`, instead of the mex grids; second spine off), run by the raid-only machine `machines/v4_raid.lua` (T1_raid -> T1_5_raid -> t2_raid -> t3_late; raid_response still answers raids at home; T1_5_raid / t2_raid / t3_late give every group spam + scout support elements). `candidates/CORE_v4_ECO` = CORE_v4 at 0% army (pure-eco tests). **Default spawns are now `2816,1904;9472,10384`** (~400 elmos further in, so the block's 3 columns fit; `ecosim/physics.lua` START matches). **A game vs INACTIVE_BOT defaults to** `--server single`, 20 min, a replay and `METALBOT_DEATHMODE=neverend` (the army killed the idle commander at 11:50 otherwise; the match now quits cleanly after the score). `candidates/CORE_ROWS_ECO` is the OLD eco-rows baseline restored from commit d4f046a (grids, second spine, no support), with its machine `machines/rows_eco_legacy.lua`; it and RAID_BOT use stances from `stances/legacy/` (the user dropped them from the main list). The harness now copies `machines/` and `stances/` (recursively) into each match. Notes: `knowledge/bots/nano_cols_2026-10-30.md`.
 
 **2026-10-28: `candidates/CORE_ROWS_ECO` is the main CORE** (user, after a game where it beat him: it out-spent him 1.2x at 10:00 and 2.1x at 20:00); `deploy.ps1` and `eco_sim.py` default to it. New strategies are variants of it (config only, as for CORE). `candidates/CORE` stays as the older baseline (`order_check.py` still runs it). What it adds over CORE: rows that scale with cons (`SCALE_ROWS`), the air lab gated on income (`AIR_LAB_INCOME` 110 m/s from 5:00) or a float, a second spine behind the line started by line cons that finish a lane (`SECOND_SPINE`, `line_transition/spine2.lua`, `spine_set.lua`), `BLOCK_LAB_NANOS` 4 (a lab in a block per 4 nanos), `GUARD_NANOS` false (spine nanos never guard a lab, only park), and the `rows_default` machine (its `t1_push` node uses `raid_start`). `METALBOT_STARTPOS=close` = close positions. 2026-10-26: `candidates/CORE` was the baseline (README.md explains it and how to swap strategies). The v16 notes below are history.
