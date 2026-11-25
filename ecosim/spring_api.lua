@@ -37,6 +37,8 @@ function A.Install(W, P, defsById, defsByName, weaponDefs, root, simCfg)
     S.GetAllyTeamList = function() return { 0, 1 } end
     S.GetTeamInfo = function(t) return t, 0, false, false, "cortex", t, 0, {} end
     S.GetTeamStartPosition = function(t) local s = P.START[t + 1]; if s then return s[1], P.GROUND_Y, s[2] end end
+    -- the engine's unit-list filters (numbers; the missing-API stubs made them functions, and GetUnitsInCylinder compared one with 0 -- 2026-11-24)
+    S.ALL_UNITS, S.MY_UNITS, S.ALLY_UNITS, S.ENEMY_UNITS = -1, -2, -3, -4
     S.GetTeamUnits = function(team)
         local l = W.TeamList(team)
         local out = {}

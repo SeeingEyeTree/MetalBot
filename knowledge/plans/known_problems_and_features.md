@@ -73,10 +73,23 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
   existing signals + value windows; machine edges back from T2 / late; 2-3 new stances (hold / mass, bomber, anti-air). Needs KPF 28 first.
 - [ ] **KPF 13. Scouts be annoying.** Flea / Rover raids on cons and winds; scout routes avoid known enemy radar (`EI.RadarCovers`); 2-3 air
   cons placing radar towers in dark areas.
+  - **Noted 2026-11-24 (to do, user: "write it down"):**
+    - **Scout by start box.** In `scout_lanes.lua` FIND, if the enemy ally team has a start box (`Spring.GetAllyTeamStartBox`; a box over 60% of the map
+      counts as none), each scout first goes to its half of the box (split along the longer side), then the corner / lane sweep. `map_model` uses the
+      box centre as the foe guess (`start_box`) before the mirror guess.
+    - **Start boxes in the harness.** `bot_testing.start_boxes()` writes `StartRect*` on each `[ALLYTEAM]`: the map's real boxes from the 2026-11-21 22:05
+      replay's script (team 0 x 0-0.25, team 1 x 0.75-1, full height; both default spawns are inside). `METALBOT_STARTBOX=off`, `square` (3000 round
+      each spawn) or a half-size in elmos; none with `METALBOT_STARTPOS=map`); `single_client.render_script` uses it too.
+    - **Dropped:** making `behaviors/shadow.lua` avoid enemy radar cover (user, 2026-11-24).
+    - **Open:** not yet seen in a game (check the `[MM] enemy start box` row and `start_box` as the foe source).
 - [ ] **KPF 14. T1 bombers instead of the proxy.** More T1 air labs in the nano cols, a `bomb_run` stance plan, bomb armies on the way.
 - [ ] **KPF 15. T2 openers.** Spy bots / Roach (Vader) / Skuttles instead of Tzars + Tigers; Tzar lift micro; Pounder "oga bunga" labs
   (user to describe).
 - [ ] **KPF 18. Simple enemy model.** Income estimate, composition, tech, last-seen army position / heading -> `mb.enemy`.
+  - **Improve it (2026-11-24, user):** make this a better model, not just a first one. Add: what the enemy knows of us (KPF 45: have our raid
+    groups and bombers been seen), their start box and spawn guess (KPF 13: `start_box` foe source), radar / jammer cover, AA and static
+    defence, army value and heading with how old each sighting is, and a confidence per field. Today the pieces sit apart in `enemy_intel`,
+    `threat_map`, the tracker and `game_state`; they should end up in one `mb.enemy` that the machine, defence and the goal layer all read.
 - [ ] **KPF 20. Spread orders over frames** (QoL lag). *Part done 2026-11-22:* the macro tick runs 3 frames and the lab tick 41 frames
   after the unit controller's planning frames (`TICK_PHASE`, on in CORE_v4). Still open: spread a module's units over its period, skip an
   order identical to the unit's current command (only army_broker does), batch with `GiveOrderToUnitArray`; measure with `--profile`.
@@ -90,6 +103,54 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
   list (the sim logs "no jammer"), so a con has to build it next to the hide spot.
 - [ ] **KPF 43. Move the transport users onto the broker's jobs** (2026-11-22, after KPF 30). The ferry, the crews and the sink lift
   still fly their own jobs on transports the broker gives them; their code can move onto one shared job queue.
+- [ ] **KPF 46. Threats on our side of the map become PROBLEMS, and the goal system works on problems** (2026-11-24, user's note, pasted text
+  cut off at "You need to consider distance and ..."; the rest is still to come from the user).
+  - **The idea:** mostly a rename of the existing threats system (`defence/threats.lua`, cover_defence's model, the checklist), but each problem
+    carries the type of enemy unit and our tools (KPF 5, `tools/`), so the best response can be chosen: distance and (the user's list continues).
+    The goal system (`goal_system.lua`, `[GOAL]` rows) takes problems as its input, next to the enemy ROIs it ranks now.
+  - **Evidence, the 2026-11-21 22:05 replay (Full Metal Plate 1.7, vs a person):** our scout reached the enemy's blitz at 5:07 and just died. It
+    should have shadowed the group, not gone in.
+  - **Shadow the group:** one scout is enough (scout a few and the rest follow from the count). It orbits the group at the edge of its sight and
+    keeps at least one enemy unit in vision. Keeping the scout alive is the most important thing: it is one of the fastest ground units, so it
+    should never die to light tanks.
+  - **Why it matters:** a shadowed group's heading shows early that it is walking toward our base, so an attack is likely before it is a "threat"
+    by value. area_defence already pulls units for a threat, but it forgets the group once it is out of sight; a shadow that follows it fixes that.
+  - **Do:** turn the existing `shadow` behaviour (`behaviors/shadow.lua`) on for the scouts, check it in a game, and rework it: orbit instead of
+    stand / patrol, never within the range of light tanks, hand its sightings to the problem list. (Earlier today's radar-avoidance idea for
+    shadow was dropped, the orbit rework is the open item.) Links: KPF 13 (scouts), KPF 18 (enemy model), KPF 45 (has it seen us).
+- [ ] **KPF 45. Track whether the enemy has seen our raid groups and bombers** (2026-11-24, user). Per raid group (click_army), and for bombers
+  as a type: has the enemy ever had vision of it, in particular of it crossing the map? A group that was never seen can hit with surprise; a
+  seen one has probably been answered. Same for bombers: has the enemy ever seen one (first sighting, where, how many)?
+  - **What to record:** per group `seen_by_enemy` (first frame, where, by what: a unit in LOS, a radar dot, a structure) and a count of exposed
+    frames; per bomber type `first_seen`. A group's `seen` resets when it is rebuilt or merged.
+  - **How, in a real game** (we cannot read the enemy's LOS): estimate from what we know of the enemy, a group member within the sight of an
+    enemy unit or structure in `enemy_intel` records (fresh ones), or inside a known radar's 2100 circle (`EI.RadarCovers`). Radar alone sees a
+    dot, not the type, so keep `radar` and `los` apart. Our own losses to the enemy (a hit by something we never saw) also count as seen.
+  - **How, in the test harness** (single client, godmode): the engine can say it exactly, `Spring.GetUnitLosState(uid, enemyAllyTeam)` (los /
+    radar bits). Log the estimate and the truth side by side to check the estimate.
+  - **Use:** a `[SEEN]` row per group / per bomber type, tracker fields, and later signals (`raid_unseen`, `bomber_unseen`) for the machine and
+    the goal layer: a raid that was seen goes for a different target or waits; a bomber never seen is worth saving for the first strike.
+
+- [ ] **KPF 47. Heavy group (Pounder push) control: good enough, could be better** (2026-11-25, user: "heavy group control could use some
+  refinement ... it is clearly good enough but it could be better").
+  - **What exists:**
+    - `bar_framework/heavy_push.lua` (unit_runtime `HEAVY_PUSH`, on in CORE_T1G): Pounder squads of 3-5 gather 400 in front of the spine's
+      lab nearest the enemy;
+    - they attack-move all the way to the best target that is not behind them, then the enemy start, in an arc (footprint + 32 apart, ends
+      150 forward), with `range_kite` as the stance behaviour;
+    - lab_rules `PUSH` keeps them at 6% -> 25% of the army as the spine's front lab nears the enemy, front labs first (`NEAR_K`);
+    - wall `HANDOFF`: lighter walls, the surplus goes to the push.
+  - **Result:** the 22-min game vs CORE_T1G_BLITZ (2026-11-25) was won by commander kill at 22:01; the squads killed 270k for 21k lost.
+  - **To refine:**
+    - squads get going late (first at ~11:30, the share follows the spine's distance);
+    - no coordination with the raid groups (pull the defenders apart, hit the same area);
+    - target choice is value / distance only (no defence-in-time, no turning away from a lost fight: they never retreat by design);
+    - no answer to air;
+    - a 1-unit squad merges only within 1.5k;
+    - the arc is re-planned from the centre every second (units can swap ends when the heading turns sharply).
+- [ ] **KPF 48. Rez bots: reclaim the thing nearest to them, and repair** (2026-11-25, user). `rez_broker.lua`'s wreck job should pick the
+  wreck nearest the rez bot (not the best-valued one far away), and the rez bots should repair damaged army units / buildings near them as a
+  job of their own (`RB.AddJob`: repair already exists as a job kind -- check that it fires and is near-first).
 
 ### To verify (not seen yet)
 - [ ] **KPF 19. Possible live bugs:** a nil `GetUnitDefID` in `unit_runtime.lua:972` (scouts) and `air_lift.lua:154`, seen in replay

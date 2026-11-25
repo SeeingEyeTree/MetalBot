@@ -1,0 +1,2562 @@
+{
+"arm_hat_halloween_witch": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_hat_xmas_santa": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_leftshoulder_nationwars_eec": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_leftshoulder_nationwars_ger": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_leftshoulder_nationwars_us": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_necklace_halloween_broom": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"arm_necklace_xmas_santabag": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"armaak": {
+"v": 600.0,
+"c": "army",
+"air": false
+},
+"armaap": {
+"v": 3314.3,
+"c": "eco",
+"air": false
+},
+"armaas": {
+"v": 1171.4,
+"c": "army",
+"air": false
+},
+"armaca": {
+"v": 511.4,
+"c": "eco",
+"air": true
+},
+"armack": {
+"v": 528.6,
+"c": "eco",
+"air": false
+},
+"armacsub": {
+"v": 828.6,
+"c": "eco",
+"air": false
+},
+"armacv": {
+"v": 647.1,
+"c": "eco",
+"air": false
+},
+"armadvsol": {
+"v": 421.4,
+"c": "eco",
+"air": false
+},
+"armafus": {
+"v": 10685.7,
+"c": "eco",
+"air": false
+},
+"armageo": {
+"v": 1985.7,
+"c": "eco",
+"air": false
+},
+"armah": {
+"v": 294.3,
+"c": "army",
+"air": false
+},
+"armalab": {
+"v": 2814.3,
+"c": "eco",
+"air": false
+},
+"armamb": {
+"v": 2742.9,
+"c": "static",
+"air": false
+},
+"armamd": {
+"v": 2042.9,
+"c": "static",
+"air": false
+},
+"armamex": {
+"v": 221.4,
+"c": "eco",
+"air": false
+},
+"armamph": {
+"v": 298.6,
+"c": "army",
+"air": false
+},
+"armamsub": {
+"v": 1278.6,
+"c": "eco",
+"air": false
+},
+"armanac": {
+"v": 304.3,
+"c": "army",
+"air": false
+},
+"armanavaldefturret": {
+"v": 2121.4,
+"c": "static",
+"air": false
+},
+"armanni": {
+"v": 4557.1,
+"c": "static",
+"air": false
+},
+"armantiship": {
+"v": 1571.4,
+"c": "eco",
+"air": false
+},
+"armap": {
+"v": 665.7,
+"c": "eco",
+"air": false
+},
+"armarad": {
+"v": 600.0,
+"c": "eco",
+"air": false
+},
+"armart": {
+"v": 166.4,
+"c": "army",
+"air": false
+},
+"armaser": {
+"v": 98.0,
+"c": "eco",
+"air": false
+},
+"armason": {
+"v": 207.1,
+"c": "eco",
+"air": false
+},
+"armassistdrone": {
+"v": 1.0,
+"c": "eco",
+"air": true
+},
+"armassistdrone_land": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"armasy": {
+"v": 3038.6,
+"c": "eco",
+"air": false
+},
+"armatl": {
+"v": 1121.4,
+"c": "static",
+"air": false
+},
+"armatlas": {
+"v": 86.6,
+"c": "eco",
+"air": true
+},
+"armavp": {
+"v": 2800.0,
+"c": "eco",
+"air": false
+},
+"armawac": {
+"v": 297.9,
+"c": "eco",
+"air": true
+},
+"armbanth": {
+"v": 17585.7,
+"c": "army",
+"air": false
+},
+"armbats": {
+"v": 3614.3,
+"c": "army",
+"air": false
+},
+"armbeamer": {
+"v": 211.4,
+"c": "static",
+"air": false
+},
+"armbeaver": {
+"v": 194.3,
+"c": "eco",
+"air": false
+},
+"armblade": {
+"v": 1564.3,
+"c": "army",
+"air": true
+},
+"armbrawl": {
+"v": 398.6,
+"c": "army",
+"air": true
+},
+"armbrtha": {
+"v": 5414.3,
+"c": "static",
+"air": false
+},
+"armbull": {
+"v": 1135.7,
+"c": "army",
+"air": false
+},
+"armca": {
+"v": 140.0,
+"c": "eco",
+"air": true
+},
+"armcarry": {
+"v": 1571.4,
+"c": "eco",
+"air": false
+},
+"armch": {
+"v": 238.6,
+"c": "eco",
+"air": false
+},
+"armcir": {
+"v": 854.3,
+"c": "static",
+"air": false
+},
+"armck": {
+"v": 132.9,
+"c": "eco",
+"air": false
+},
+"armckfus": {
+"v": 3864.3,
+"c": "eco",
+"air": false
+},
+"armclaw": {
+"v": 362.9,
+"c": "static",
+"air": false
+},
+"armcom": {
+"v": 3071.4,
+"c": "cmdr",
+"air": false
+},
+"armcomcon": {
+"v": 3071.4,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl10": {
+"v": 12571.4,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl2": {
+"v": 3428.6,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl3": {
+"v": 4571.4,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl4": {
+"v": 5714.3,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl5": {
+"v": 6857.1,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl6": {
+"v": 8000.0,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl7": {
+"v": 9142.9,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl8": {
+"v": 10285.7,
+"c": "cmdr",
+"air": false
+},
+"armcomlvl9": {
+"v": 11428.6,
+"c": "cmdr",
+"air": false
+},
+"armcomnew": {
+"v": 3071.4,
+"c": "cmdr",
+"air": false
+},
+"armconsul": {
+"v": 311.4,
+"c": "eco",
+"air": false
+},
+"armcroc": {
+"v": 964.3,
+"c": "army",
+"air": false
+},
+"armcrus": {
+"v": 1171.4,
+"c": "army",
+"air": false
+},
+"armcs": {
+"v": 228.6,
+"c": "eco",
+"air": false
+},
+"armcsa": {
+"v": 221.4,
+"c": "eco",
+"air": true
+},
+"armcv": {
+"v": 162.9,
+"c": "eco",
+"air": false
+},
+"armdecade": {
+"v": 196.4,
+"c": "army",
+"air": false
+},
+"armdecom": {
+"v": 941.4,
+"c": "eco",
+"air": false
+},
+"armdecomlvl10": {
+"v": 12571.4,
+"c": "eco",
+"air": false
+},
+"armdecomlvl2": {
+"v": 3428.6,
+"c": "eco",
+"air": false
+},
+"armdecomlvl3": {
+"v": 4571.4,
+"c": "eco",
+"air": false
+},
+"armdecomlvl4": {
+"v": 5714.3,
+"c": "eco",
+"air": false
+},
+"armdecomlvl5": {
+"v": 6857.1,
+"c": "eco",
+"air": false
+},
+"armdecomlvl6": {
+"v": 8000.0,
+"c": "eco",
+"air": false
+},
+"armdecomlvl7": {
+"v": 9142.9,
+"c": "eco",
+"air": false
+},
+"armdecomlvl8": {
+"v": 10285.7,
+"c": "eco",
+"air": false
+},
+"armdecomlvl9": {
+"v": 11428.6,
+"c": "eco",
+"air": false
+},
+"armdf": {
+"v": 271.4,
+"c": "eco",
+"air": false
+},
+"armdfly": {
+"v": 462.9,
+"c": "army",
+"air": true
+},
+"armdl": {
+"v": 271.4,
+"c": "static",
+"air": false
+},
+"armdrag": {
+"v": 8.0,
+"c": "eco",
+"air": false
+},
+"armdrone": {
+"v": 33.6,
+"c": "army",
+"air": true
+},
+"armdronecarry": {
+"v": 1942.9,
+"c": "army",
+"air": false
+},
+"armdroneold": {
+"v": 70.7,
+"c": "army",
+"air": true
+},
+"armemp": {
+"v": 2014.3,
+"c": "static",
+"air": false
+},
+"armepoch": {
+"v": 22714.3,
+"c": "army",
+"air": false
+},
+"armestor": {
+"v": 194.3,
+"c": "eco",
+"air": false
+},
+"armexcalibur": {
+"v": 1128.6,
+"c": "army",
+"air": false
+},
+"armeyes": {
+"v": 44.1,
+"c": "eco",
+"air": false
+},
+"armfark": {
+"v": 252.9,
+"c": "eco",
+"air": false
+},
+"armfast": {
+"v": 214.3,
+"c": "army",
+"air": false
+},
+"armfatf": {
+"v": 904.3,
+"c": "eco",
+"air": false
+},
+"armfav": {
+"v": 36.3,
+"c": "army",
+"air": false
+},
+"armfboy": {
+"v": 1685.7,
+"c": "army",
+"air": false
+},
+"armfdrag": {
+"v": 15.0,
+"c": "eco",
+"air": false
+},
+"armferret": {
+"v": 411.4,
+"c": "static",
+"air": false
+},
+"armfflak": {
+"v": 1005.7,
+"c": "static",
+"air": false
+},
+"armfgate": {
+"v": 4928.6,
+"c": "static",
+"air": false
+},
+"armfhlt": {
+"v": 558.6,
+"c": "static",
+"air": false
+},
+"armfhp": {
+"v": 698.6,
+"c": "eco",
+"air": false
+},
+"armfido": {
+"v": 375.0,
+"c": "army",
+"air": false
+},
+"armfig": {
+"v": 114.4,
+"c": "army",
+"air": true
+},
+"armflak": {
+"v": 1005.7,
+"c": "static",
+"air": false
+},
+"armflash": {
+"v": 122.9,
+"c": "army",
+"air": false
+},
+"armflea": {
+"v": 25.3,
+"c": "army",
+"air": false
+},
+"armfmine3": {
+"v": 54.9,
+"c": "static",
+"air": false
+},
+"armfmkr": {
+"v": 17.4,
+"c": "eco",
+"air": false
+},
+"armfort": {
+"v": 47.1,
+"c": "eco",
+"air": false
+},
+"armfrad": {
+"v": 144.3,
+"c": "eco",
+"air": false
+},
+"armfrock": {
+"v": 441.4,
+"c": "static",
+"air": false
+},
+"armfrt": {
+"v": 92.9,
+"c": "static",
+"air": false
+},
+"armfus": {
+"v": 3607.1,
+"c": "eco",
+"air": false
+},
+"armgate": {
+"v": 3771.4,
+"c": "static",
+"air": false
+},
+"armgeo": {
+"v": 745.7,
+"c": "eco",
+"air": false
+},
+"armgmm": {
+"v": 1507.1,
+"c": "eco",
+"air": false
+},
+"armgplat": {
+"v": 122.9,
+"c": "static",
+"air": false
+},
+"armgremlin": {
+"v": 282.9,
+"c": "army",
+"air": false
+},
+"armguard": {
+"v": 1428.6,
+"c": "static",
+"air": false
+},
+"armhaap": {
+"v": 5628.6,
+"c": "eco",
+"air": false
+},
+"armhaapuw": {
+"v": 2242.9,
+"c": "eco",
+"air": false
+},
+"armhaca": {
+"v": 1445.7,
+"c": "eco",
+"air": true
+},
+"armhack": {
+"v": 1517.1,
+"c": "eco",
+"air": false
+},
+"armhacs": {
+"v": 1505.7,
+"c": "eco",
+"air": false
+},
+"armhacv": {
+"v": 1568.6,
+"c": "eco",
+"air": false
+},
+"armhalab": {
+"v": 5628.6,
+"c": "eco",
+"air": false
+},
+"armham": {
+"v": 148.6,
+"c": "army",
+"air": false
+},
+"armhasy": {
+"v": 5628.6,
+"c": "eco",
+"air": false
+},
+"armhavp": {
+"v": 5628.6,
+"c": "eco",
+"air": false
+},
+"armhawk": {
+"v": 237.1,
+"c": "army",
+"air": true
+},
+"armhlt": {
+"v": 507.1,
+"c": "static",
+"air": false
+},
+"armhp": {
+"v": 698.6,
+"c": "eco",
+"air": false
+},
+"armhvytrans": {
+"v": 247.1,
+"c": "eco",
+"air": true
+},
+"armjam": {
+"v": 133.6,
+"c": "eco",
+"air": false
+},
+"armjamt": {
+"v": 361.4,
+"c": "eco",
+"air": false
+},
+"armjanus": {
+"v": 277.1,
+"c": "army",
+"air": false
+},
+"armjeth": {
+"v": 140.7,
+"c": "army",
+"air": false
+},
+"armjuno": {
+"v": 882.9,
+"c": "static",
+"air": false
+},
+"armkam": {
+"v": 167.9,
+"c": "army",
+"air": true
+},
+"armkraken": {
+"v": 1185.7,
+"c": "static",
+"air": false
+},
+"armlab": {
+"v": 513.6,
+"c": "eco",
+"air": false
+},
+"armlance": {
+"v": 514.3,
+"c": "army",
+"air": true
+},
+"armlatnk": {
+"v": 421.4,
+"c": "army",
+"air": false
+},
+"armliche": {
+"v": 2857.1,
+"c": "army",
+"air": true
+},
+"armllt": {
+"v": 94.7,
+"c": "static",
+"air": false
+},
+"armlship": {
+"v": 732.9,
+"c": "army",
+"air": false
+},
+"armlun": {
+"v": 1478.6,
+"c": "army",
+"air": false
+},
+"armmakr": {
+"v": 17.4,
+"c": "eco",
+"air": false
+},
+"armmanni": {
+"v": 1464.3,
+"c": "army",
+"air": false
+},
+"armmar": {
+"v": 1270.0,
+"c": "army",
+"air": false
+},
+"armmark": {
+"v": 117.9,
+"c": "eco",
+"air": false
+},
+"armmart": {
+"v": 390.0,
+"c": "army",
+"air": false
+},
+"armmav": {
+"v": 807.1,
+"c": "army",
+"air": false
+},
+"armmercury": {
+"v": 2071.4,
+"c": "static",
+"air": false
+},
+"armmerl": {
+"v": 1062.9,
+"c": "army",
+"air": false
+},
+"armmex": {
+"v": 57.1,
+"c": "eco",
+"air": false
+},
+"armmh": {
+"v": 217.9,
+"c": "army",
+"air": false
+},
+"armmine1": {
+"v": 10.9,
+"c": "static",
+"air": false
+},
+"armmine2": {
+"v": 40.0,
+"c": "static",
+"air": false
+},
+"armmine3": {
+"v": 90.0,
+"c": "static",
+"air": false
+},
+"armmls": {
+"v": 235.7,
+"c": "eco",
+"air": false
+},
+"armmlv": {
+"v": 72.7,
+"c": "eco",
+"air": false
+},
+"armmmkr": {
+"v": 680.0,
+"c": "eco",
+"air": false
+},
+"armmoho": {
+"v": 730.0,
+"c": "eco",
+"air": false
+},
+"armmship": {
+"v": 2142.9,
+"c": "army",
+"air": false
+},
+"armmstor": {
+"v": 338.1,
+"c": "eco",
+"air": false
+},
+"armnanotc": {
+"v": 275.7,
+"c": "eco",
+"air": false
+},
+"armnanotc2plat": {
+"v": 1022.9,
+"c": "eco",
+"air": false
+},
+"armnanotcplat": {
+"v": 275.7,
+"c": "eco",
+"air": false
+},
+"armnanotct2": {
+"v": 1022.9,
+"c": "eco",
+"air": false
+},
+"armnavaldefturret": {
+"v": 892.9,
+"c": "static",
+"air": false
+},
+"armpb": {
+"v": 880.0,
+"c": "static",
+"air": false
+},
+"armpeep": {
+"v": 74.1,
+"c": "eco",
+"air": true
+},
+"armpincer": {
+"v": 228.6,
+"c": "army",
+"air": false
+},
+"armplat": {
+"v": 1521.4,
+"c": "eco",
+"air": false
+},
+"armpnix": {
+"v": 408.6,
+"c": "army",
+"air": true
+},
+"armprowl": {
+"v": 1270.0,
+"c": "army",
+"air": false
+},
+"armpship": {
+"v": 416.4,
+"c": "army",
+"air": false
+},
+"armpt": {
+"v": 164.3,
+"c": "army",
+"air": false
+},
+"armpw": {
+"v": 66.9,
+"c": "army",
+"air": false
+},
+"armpw_wings": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"armrad": {
+"v": 69.0,
+"c": "eco",
+"air": false
+},
+"armraz": {
+"v": 4771.4,
+"c": "army",
+"air": false
+},
+"armrecl": {
+"v": 290.0,
+"c": "eco",
+"air": false
+},
+"armrectr": {
+"v": 150.0,
+"c": "eco",
+"air": false
+},
+"armrespawn": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"armrl": {
+"v": 92.9,
+"c": "static",
+"air": false
+},
+"armrock": {
+"v": 134.3,
+"c": "army",
+"air": false
+},
+"armroy": {
+"v": 974.3,
+"c": "army",
+"air": false
+},
+"armsaber": {
+"v": 301.4,
+"c": "army",
+"air": true
+},
+"armsam": {
+"v": 180.0,
+"c": "army",
+"air": false
+},
+"armsat": {
+"v": 4571.4,
+"c": "eco",
+"air": true
+},
+"armsb": {
+"v": 347.1,
+"c": "army",
+"air": true
+},
+"armscab": {
+"v": 1578.6,
+"c": "army",
+"air": false
+},
+"armsd": {
+"v": 811.4,
+"c": "eco",
+"air": false
+},
+"armseadragon": {
+"v": 9214.3,
+"c": "army",
+"air": false
+},
+"armseap": {
+"v": 382.9,
+"c": "army",
+"air": true
+},
+"armseer": {
+"v": 153.6,
+"c": "eco",
+"air": false
+},
+"armsehak": {
+"v": 225.0,
+"c": "eco",
+"air": true
+},
+"armserp": {
+"v": 2185.7,
+"c": "army",
+"air": false
+},
+"armsfig": {
+"v": 154.3,
+"c": "army",
+"air": true
+},
+"armsfig2": {
+"v": 154.3,
+"c": "army",
+"air": true
+},
+"armsh": {
+"v": 102.9,
+"c": "army",
+"air": false
+},
+"armshltx": {
+"v": 8728.6,
+"c": "eco",
+"air": false
+},
+"armshltxuw": {
+"v": 8728.6,
+"c": "eco",
+"air": false
+},
+"armshockwave": {
+"v": 1400.0,
+"c": "static",
+"air": false
+},
+"armsilo": {
+"v": 9385.7,
+"c": "static",
+"air": false
+},
+"armsjam": {
+"v": 381.4,
+"c": "eco",
+"air": false
+},
+"armsnipe": {
+"v": 965.7,
+"c": "army",
+"air": false
+},
+"armsolar": {
+"v": 155.0,
+"c": "eco",
+"air": false
+},
+"armsonar": {
+"v": 26.4,
+"c": "eco",
+"air": false
+},
+"armspid": {
+"v": 321.4,
+"c": "eco",
+"air": false
+},
+"armsptk": {
+"v": 464.3,
+"c": "army",
+"air": false
+},
+"armspy": {
+"v": 263.6,
+"c": "eco",
+"air": false
+},
+"armstil": {
+"v": 1002.9,
+"c": "army",
+"air": true
+},
+"armstump": {
+"v": 255.0,
+"c": "army",
+"air": false
+},
+"armsub": {
+"v": 484.3,
+"c": "army",
+"air": false
+},
+"armsubk": {
+"v": 1192.9,
+"c": "army",
+"air": false
+},
+"armsy": {
+"v": 463.6,
+"c": "eco",
+"air": false
+},
+"armtarg": {
+"v": 912.9,
+"c": "eco",
+"air": false
+},
+"armtdrone": {
+"v": 40.7,
+"c": "army",
+"air": true
+},
+"armthor": {
+"v": 12428.6,
+"c": "army",
+"air": false
+},
+"armthund": {
+"v": 212.9,
+"c": "army",
+"air": true
+},
+"armtide": {
+"v": 92.9,
+"c": "eco",
+"air": false
+},
+"armtl": {
+"v": 191.4,
+"c": "static",
+"air": false
+},
+"armtorps": {
+"v": 342.9,
+"c": "army",
+"air": false
+},
+"armtrident": {
+"v": 1200.0,
+"c": "army",
+"air": false
+},
+"armuwadves": {
+"v": 972.9,
+"c": "eco",
+"air": false
+},
+"armuwadvms": {
+"v": 914.3,
+"c": "eco",
+"air": false
+},
+"armuwageo": {
+"v": 1985.7,
+"c": "eco",
+"air": false
+},
+"armuwes": {
+"v": 194.3,
+"c": "eco",
+"air": false
+},
+"armuwfus": {
+"v": 5678.6,
+"c": "eco",
+"air": false
+},
+"armuwgeo": {
+"v": 745.7,
+"c": "eco",
+"air": false
+},
+"armuwmme": {
+"v": 730.0,
+"c": "eco",
+"air": false
+},
+"armuwmmm": {
+"v": 680.0,
+"c": "eco",
+"air": false
+},
+"armuwms": {
+"v": 338.1,
+"c": "eco",
+"air": false
+},
+"armvader": {
+"v": 147.9,
+"c": "army",
+"air": false
+},
+"armvang": {
+"v": 4314.3,
+"c": "army",
+"air": false
+},
+"armveil": {
+"v": 396.4,
+"c": "eco",
+"air": false
+},
+"armvp": {
+"v": 612.1,
+"c": "eco",
+"air": false
+},
+"armvulc": {
+"v": 81857.1,
+"c": "static",
+"air": false
+},
+"armwar": {
+"v": 314.3,
+"c": "army",
+"air": false
+},
+"armwin": {
+"v": 42.5,
+"c": "eco",
+"air": false
+},
+"armyork": {
+"v": 580.0,
+"c": "army",
+"air": false
+},
+"armzeus": {
+"v": 437.1,
+"c": "army",
+"air": false
+},
+"cor_hat_fightnight": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_gnome": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_halloween_mask": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_halloween_pumpkin": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_legfn": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_pirate": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_viking": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_hat_xmas_reindeer": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_leftshoulder_nationwars_eec": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_leftshoulder_nationwars_ger": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"cor_leftshoulder_nationwars_us": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"coraak": {
+"v": 738.6,
+"c": "army",
+"air": false
+},
+"coraap": {
+"v": 3300.0,
+"c": "eco",
+"air": false
+},
+"coraca": {
+"v": 517.1,
+"c": "eco",
+"air": true
+},
+"corack": {
+"v": 568.6,
+"c": "eco",
+"air": false
+},
+"coracsub": {
+"v": 828.6,
+"c": "eco",
+"air": false
+},
+"coracv": {
+"v": 680.0,
+"c": "eco",
+"air": false
+},
+"coradvsol": {
+"v": 427.1,
+"c": "eco",
+"air": false
+},
+"corafus": {
+"v": 10385.7,
+"c": "eco",
+"air": false
+},
+"corageo": {
+"v": 1885.7,
+"c": "eco",
+"air": false
+},
+"corah": {
+"v": 317.1,
+"c": "army",
+"air": false
+},
+"corak": {
+"v": 54.7,
+"c": "army",
+"air": false
+},
+"coralab": {
+"v": 2828.6,
+"c": "eco",
+"air": false
+},
+"coramph": {
+"v": 465.7,
+"c": "army",
+"air": false
+},
+"coramsub": {
+"v": 1280.0,
+"c": "eco",
+"air": false
+},
+"coranavaldefturret": {
+"v": 2321.4,
+"c": "static",
+"air": false
+},
+"corantiship": {
+"v": 1571.4,
+"c": "eco",
+"air": false
+},
+"corap": {
+"v": 645.7,
+"c": "eco",
+"air": false
+},
+"corape": {
+"v": 467.1,
+"c": "army",
+"air": true
+},
+"corarad": {
+"v": 600.0,
+"c": "eco",
+"air": false
+},
+"corarch": {
+"v": 1171.4,
+"c": "army",
+"air": false
+},
+"corason": {
+"v": 194.3,
+"c": "eco",
+"air": false
+},
+"corassistdrone": {
+"v": 1.0,
+"c": "eco",
+"air": true
+},
+"corassistdrone_land": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"corasy": {
+"v": 2942.9,
+"c": "eco",
+"air": false
+},
+"coratl": {
+"v": 1171.4,
+"c": "static",
+"air": false
+},
+"coravp": {
+"v": 2828.6,
+"c": "eco",
+"air": false
+},
+"corawac": {
+"v": 298.6,
+"c": "eco",
+"air": true
+},
+"corban": {
+"v": 1328.6,
+"c": "army",
+"air": false
+},
+"corbats": {
+"v": 3728.6,
+"c": "army",
+"air": false
+},
+"corbhmth": {
+"v": 3600.0,
+"c": "static",
+"air": false
+},
+"corblackhy": {
+"v": 23714.3,
+"c": "army",
+"air": false
+},
+"corbuzz": {
+"v": 79428.6,
+"c": "static",
+"air": false
+},
+"corbw": {
+"v": 76.6,
+"c": "army",
+"air": true
+},
+"corca": {
+"v": 146.4,
+"c": "eco",
+"air": true
+},
+"corcan": {
+"v": 692.9,
+"c": "army",
+"air": false
+},
+"corcarry": {
+"v": 1642.9,
+"c": "eco",
+"air": false
+},
+"corcat": {
+"v": 6042.9,
+"c": "army",
+"air": false
+},
+"corch": {
+"v": 232.9,
+"c": "eco",
+"air": false
+},
+"corck": {
+"v": 145.0,
+"c": "eco",
+"air": false
+},
+"corcom": {
+"v": 3071.4,
+"c": "cmdr",
+"air": false
+},
+"corcomcon": {
+"v": 3071.4,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl10": {
+"v": 12571.4,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl2": {
+"v": 3428.6,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl3": {
+"v": 4571.4,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl4": {
+"v": 5714.3,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl5": {
+"v": 6857.1,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl6": {
+"v": 8000.0,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl7": {
+"v": 9142.9,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl8": {
+"v": 10285.7,
+"c": "cmdr",
+"air": false
+},
+"corcomlvl9": {
+"v": 11428.6,
+"c": "cmdr",
+"air": false
+},
+"corcrash": {
+"v": 140.7,
+"c": "army",
+"air": false
+},
+"corcrus": {
+"v": 1171.4,
+"c": "army",
+"air": false
+},
+"corcrwh": {
+"v": 6128.6,
+"c": "army",
+"air": true
+},
+"corcs": {
+"v": 228.6,
+"c": "eco",
+"air": false
+},
+"corcsa": {
+"v": 215.7,
+"c": "eco",
+"air": true
+},
+"corcut": {
+"v": 307.1,
+"c": "army",
+"air": true
+},
+"corcv": {
+"v": 175.0,
+"c": "eco",
+"air": false
+},
+"cordecom": {
+"v": 935.7,
+"c": "eco",
+"air": false
+},
+"cordecomlvl10": {
+"v": 12571.4,
+"c": "eco",
+"air": false
+},
+"cordecomlvl2": {
+"v": 3428.6,
+"c": "eco",
+"air": false
+},
+"cordecomlvl3": {
+"v": 4571.4,
+"c": "eco",
+"air": false
+},
+"cordecomlvl4": {
+"v": 5714.3,
+"c": "eco",
+"air": false
+},
+"cordecomlvl5": {
+"v": 6857.1,
+"c": "eco",
+"air": false
+},
+"cordecomlvl6": {
+"v": 8000.0,
+"c": "eco",
+"air": false
+},
+"cordecomlvl7": {
+"v": 9142.9,
+"c": "eco",
+"air": false
+},
+"cordecomlvl8": {
+"v": 10285.7,
+"c": "eco",
+"air": false
+},
+"cordecomlvl9": {
+"v": 11428.6,
+"c": "eco",
+"air": false
+},
+"cordemon": {
+"v": 7285.7,
+"c": "army",
+"air": false
+},
+"cordesolator": {
+"v": 10357.1,
+"c": "army",
+"air": false
+},
+"cordl": {
+"v": 281.4,
+"c": "static",
+"air": false
+},
+"cordoom": {
+"v": 3528.6,
+"c": "static",
+"air": false
+},
+"cordrag": {
+"v": 8.0,
+"c": "eco",
+"air": false
+},
+"cordrone": {
+"v": 40.7,
+"c": "army",
+"air": true
+},
+"cordronecarry": {
+"v": 1942.9,
+"c": "army",
+"air": false
+},
+"cordroneold": {
+"v": 38.3,
+"c": "army",
+"air": true
+},
+"corenaa": {
+"v": 1050.0,
+"c": "static",
+"air": false
+},
+"corerad": {
+"v": 912.9,
+"c": "static",
+"air": false
+},
+"corestor": {
+"v": 200.7,
+"c": "eco",
+"air": false
+},
+"coresupp": {
+"v": 114.3,
+"c": "army",
+"air": false
+},
+"coreter": {
+"v": 132.1,
+"c": "eco",
+"air": false
+},
+"corexp": {
+"v": 267.1,
+"c": "static",
+"air": false
+},
+"coreyes": {
+"v": 44.1,
+"c": "eco",
+"air": false
+},
+"corfast": {
+"v": 264.3,
+"c": "eco",
+"air": false
+},
+"corfatf": {
+"v": 907.1,
+"c": "eco",
+"air": false
+},
+"corfav": {
+"v": 29.9,
+"c": "army",
+"air": false
+},
+"corfdoom": {
+"v": 1414.3,
+"c": "static",
+"air": false
+},
+"corfdrag": {
+"v": 15.0,
+"c": "eco",
+"air": false
+},
+"corfgate": {
+"v": 5157.1,
+"c": "static",
+"air": false
+},
+"corfhlt": {
+"v": 568.6,
+"c": "static",
+"air": false
+},
+"corfhp": {
+"v": 698.6,
+"c": "eco",
+"air": false
+},
+"corfink": {
+"v": 71.7,
+"c": "eco",
+"air": true
+},
+"corflak": {
+"v": 1050.0,
+"c": "static",
+"air": false
+},
+"corfmd": {
+"v": 2071.4,
+"c": "static",
+"air": false
+},
+"corfmine3": {
+"v": 54.9,
+"c": "static",
+"air": false
+},
+"corfmkr": {
+"v": 18.9,
+"c": "eco",
+"air": false
+},
+"corfort": {
+"v": 47.1,
+"c": "eco",
+"air": false
+},
+"corfrad": {
+"v": 144.3,
+"c": "eco",
+"air": false
+},
+"corfrock": {
+"v": 402.1,
+"c": "static",
+"air": false
+},
+"corfrt": {
+"v": 92.1,
+"c": "static",
+"air": false
+},
+"corfship": {
+"v": 764.3,
+"c": "army",
+"air": false
+},
+"corfus": {
+"v": 3914.3,
+"c": "eco",
+"air": false
+},
+"corgant": {
+"v": 8885.7,
+"c": "eco",
+"air": false
+},
+"corgantuw": {
+"v": 9242.9,
+"c": "eco",
+"air": false
+},
+"corgarp": {
+"v": 257.1,
+"c": "army",
+"air": false
+},
+"corgate": {
+"v": 3985.7,
+"c": "static",
+"air": false
+},
+"corgator": {
+"v": 135.7,
+"c": "army",
+"air": false
+},
+"corgeo": {
+"v": 725.7,
+"c": "eco",
+"air": false
+},
+"corgol": {
+"v": 2050.0,
+"c": "army",
+"air": false
+},
+"corgplat": {
+"v": 133.6,
+"c": "static",
+"air": false
+},
+"corhaap": {
+"v": 5628.6,
+"c": "eco",
+"air": false
+},
+"corhaapuw": {
+"v": 2228.6,
+"c": "eco",
+"air": false
+},
+"corhaca": {
+"v": 1451.4,
+"c": "eco",
+"air": true
+},
+"corhack": {
+"v": 1585.7,
+"c": "eco",
+"air": false
+},
+"corhacs": {
+"v": 1517.1,
+"c": "eco",
+"air": false
+},
+"corhacv": {
+"v": 1765.7,
+"c": "eco",
+"air": false
+},
+"corhal": {
+"v": 825.7,
+"c": "army",
+"air": false
+},
+"corhalab": {
+"v": 5645.7,
+"c": "eco",
+"air": false
+},
+"corhasy": {
+"v": 5571.4,
+"c": "eco",
+"air": false
+},
+"corhavp": {
+"v": 5557.1,
+"c": "eco",
+"air": false
+},
+"corhllt": {
+"v": 220.0,
+"c": "static",
+"air": false
+},
+"corhlt": {
+"v": 547.1,
+"c": "static",
+"air": false
+},
+"corhp": {
+"v": 698.6,
+"c": "eco",
+"air": false
+},
+"corhrk": {
+"v": 692.9,
+"c": "army",
+"air": false
+},
+"corhunt": {
+"v": 228.6,
+"c": "eco",
+"air": true
+},
+"corhurc": {
+"v": 574.3,
+"c": "army",
+"air": true
+},
+"corhvytrans": {
+"v": 247.1,
+"c": "eco",
+"air": true
+},
+"corint": {
+"v": 5557.1,
+"c": "static",
+"air": false
+},
+"corjamt": {
+"v": 164.3,
+"c": "eco",
+"air": false
+},
+"corjugg": {
+"v": 27328.6,
+"c": "army",
+"air": false
+},
+"corjuno": {
+"v": 888.6,
+"c": "static",
+"air": false
+},
+"corkarg": {
+"v": 3314.3,
+"c": "army",
+"air": false
+},
+"corkorg": {
+"v": 37785.7,
+"c": "army",
+"air": false
+},
+"corlab": {
+"v": 485.0,
+"c": "eco",
+"air": false
+},
+"corlevlr": {
+"v": 257.1,
+"c": "army",
+"air": false
+},
+"corllt": {
+"v": 100.0,
+"c": "static",
+"air": false
+},
+"cormabm": {
+"v": 1707.1,
+"c": "army",
+"air": false
+},
+"cormadsam": {
+"v": 428.6,
+"c": "static",
+"air": false
+},
+"cormakr": {
+"v": 18.9,
+"c": "eco",
+"air": false
+},
+"cormando": {
+"v": 1421.4,
+"c": "eco",
+"air": false
+},
+"cormart": {
+"v": 462.9,
+"c": "army",
+"air": false
+},
+"cormaw": {
+"v": 312.1,
+"c": "static",
+"air": false
+},
+"cormex": {
+"v": 57.1,
+"c": "eco",
+"air": false
+},
+"cormexp": {
+"v": 2571.4,
+"c": "static",
+"air": false
+},
+"cormh": {
+"v": 247.1,
+"c": "army",
+"air": false
+},
+"cormine1": {
+"v": 10.9,
+"c": "static",
+"air": false
+},
+"cormine2": {
+"v": 40.0,
+"c": "static",
+"air": false
+},
+"cormine3": {
+"v": 90.0,
+"c": "static",
+"air": false
+},
+"cormine4": {
+"v": 31.0,
+"c": "static",
+"air": false
+},
+"cormist": {
+"v": 189.3,
+"c": "army",
+"air": false
+},
+"cormls": {
+"v": 247.1,
+"c": "eco",
+"air": false
+},
+"cormlv": {
+"v": 83.6,
+"c": "eco",
+"air": false
+},
+"cormmkr": {
+"v": 670.0,
+"c": "eco",
+"air": false
+},
+"cormoho": {
+"v": 755.7,
+"c": "eco",
+"air": false
+},
+"cormort": {
+"v": 440.0,
+"c": "army",
+"air": false
+},
+"cormship": {
+"v": 2142.9,
+"c": "army",
+"air": false
+},
+"cormstor": {
+"v": 348.4,
+"c": "eco",
+"air": false
+},
+"cormuskrat": {
+"v": 220.0,
+"c": "eco",
+"air": false
+},
+"cornanotc": {
+"v": 275.7,
+"c": "eco",
+"air": false
+},
+"cornanotc2plat": {
+"v": 1022.9,
+"c": "eco",
+"air": false
+},
+"cornanotcplat": {
+"v": 275.7,
+"c": "eco",
+"air": false
+},
+"cornanotct2": {
+"v": 1022.9,
+"c": "eco",
+"air": false
+},
+"cornavaldefturret": {
+"v": 828.6,
+"c": "static",
+"air": false
+},
+"cornecro": {
+"v": 150.0,
+"c": "eco",
+"air": false
+},
+"coronager": {
+"v": 1192.9,
+"c": "army",
+"air": false
+},
+"corparrow": {
+"v": 1350.0,
+"c": "army",
+"air": false
+},
+"corphantom": {
+"v": 364.3,
+"c": "eco",
+"air": false
+},
+"corplat": {
+"v": 1478.6,
+"c": "eco",
+"air": false
+},
+"corprince": {
+"v": 15142.9,
+"c": "army",
+"air": false
+},
+"corprinter": {
+"v": 397.1,
+"c": "eco",
+"air": false
+},
+"corpship": {
+"v": 460.0,
+"c": "army",
+"air": false
+},
+"corpt": {
+"v": 230.0,
+"c": "army",
+"air": false
+},
+"corpun": {
+"v": 1492.9,
+"c": "static",
+"air": false
+},
+"corpyro": {
+"v": 242.9,
+"c": "army",
+"air": false
+},
+"corrad": {
+"v": 69.0,
+"c": "eco",
+"air": false
+},
+"corraid": {
+"v": 269.3,
+"c": "army",
+"air": false
+},
+"correap": {
+"v": 832.9,
+"c": "army",
+"air": false
+},
+"correcl": {
+"v": 290.0,
+"c": "eco",
+"air": false
+},
+"correspawn": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"corrl": {
+"v": 92.1,
+"c": "static",
+"air": false
+},
+"corroach": {
+"v": 151.9,
+"c": "army",
+"air": false
+},
+"corroy": {
+"v": 1062.9,
+"c": "army",
+"air": false
+},
+"corsala": {
+"v": 450.0,
+"c": "army",
+"air": false
+},
+"corsat": {
+"v": 4571.4,
+"c": "eco",
+"air": true
+},
+"corsb": {
+"v": 317.1,
+"c": "army",
+"air": true
+},
+"corscreamer": {
+"v": 2107.1,
+"c": "static",
+"air": false
+},
+"corsd": {
+"v": 845.7,
+"c": "eco",
+"air": false
+},
+"corseah": {
+"v": 498.6,
+"c": "eco",
+"air": true
+},
+"corseal": {
+"v": 610.0,
+"c": "army",
+"air": false
+},
+"corseap": {
+"v": 308.6,
+"c": "army",
+"air": true
+},
+"corsent": {
+"v": 620.0,
+"c": "army",
+"air": false
+},
+"corsentinel": {
+"v": 1542.9,
+"c": "army",
+"air": false
+},
+"corsfig": {
+"v": 155.7,
+"c": "army",
+"air": true
+},
+"corsfig2": {
+"v": 155.7,
+"c": "army",
+"air": true
+},
+"corsh": {
+"v": 96.4,
+"c": "army",
+"air": false
+},
+"corshad": {
+"v": 215.7,
+"c": "army",
+"air": true
+},
+"corshark": {
+"v": 930.0,
+"c": "army",
+"air": false
+},
+"corshiva": {
+"v": 2028.6,
+"c": "army",
+"air": false
+},
+"corshroud": {
+"v": 415.7,
+"c": "eco",
+"air": false
+},
+"corsiegebreaker": {
+"v": 1314.3,
+"c": "army",
+"air": false
+},
+"corsilo": {
+"v": 8871.4,
+"c": "static",
+"air": false
+},
+"corsjam": {
+"v": 340.0,
+"c": "eco",
+"air": false
+},
+"corsktl": {
+"v": 1140.7,
+"c": "army",
+"air": false
+},
+"corsnap": {
+"v": 344.3,
+"c": "army",
+"air": false
+},
+"corsok": {
+"v": 1221.4,
+"c": "army",
+"air": false
+},
+"corsolar": {
+"v": 150.0,
+"c": "eco",
+"air": false
+},
+"corsonar": {
+"v": 26.4,
+"c": "eco",
+"air": false
+},
+"corspec": {
+"v": 93.6,
+"c": "eco",
+"air": false
+},
+"corspy": {
+"v": 278.6,
+"c": "eco",
+"air": false
+},
+"corssub": {
+"v": 2314.3,
+"c": "army",
+"air": false
+},
+"corstorm": {
+"v": 126.4,
+"c": "army",
+"air": false
+},
+"corsub": {
+"v": 637.1,
+"c": "army",
+"air": false
+},
+"corsumo": {
+"v": 2700.0,
+"c": "army",
+"air": false
+},
+"corsy": {
+"v": 463.6,
+"c": "eco",
+"air": false
+},
+"cortarg": {
+"v": 907.1,
+"c": "eco",
+"air": false
+},
+"cortdrone": {
+"v": 54.3,
+"c": "army",
+"air": true
+},
+"cortermite": {
+"v": 655.7,
+"c": "army",
+"air": false
+},
+"corthud": {
+"v": 156.4,
+"c": "army",
+"air": false
+},
+"cortide": {
+"v": 88.6,
+"c": "eco",
+"air": false
+},
+"cortitan": {
+"v": 527.1,
+"c": "army",
+"air": true
+},
+"cortl": {
+"v": 195.7,
+"c": "static",
+"air": false
+},
+"cortoast": {
+"v": 2742.9,
+"c": "static",
+"air": false
+},
+"cortrem": {
+"v": 2550.0,
+"c": "army",
+"air": false
+},
+"cortron": {
+"v": 1400.0,
+"c": "static",
+"air": false
+},
+"coruwadves": {
+"v": 997.1,
+"c": "eco",
+"air": false
+},
+"coruwadvms": {
+"v": 917.1,
+"c": "eco",
+"air": false
+},
+"coruwageo": {
+"v": 1885.7,
+"c": "eco",
+"air": false
+},
+"coruwes": {
+"v": 200.7,
+"c": "eco",
+"air": false
+},
+"coruwfus": {
+"v": 5885.7,
+"c": "eco",
+"air": false
+},
+"coruwgeo": {
+"v": 725.7,
+"c": "eco",
+"air": false
+},
+"coruwmme": {
+"v": 755.7,
+"c": "eco",
+"air": false
+},
+"coruwmmm": {
+"v": 670.0,
+"c": "eco",
+"air": false
+},
+"coruwms": {
+"v": 348.4,
+"c": "eco",
+"air": false
+},
+"corvac": {
+"v": 448.6,
+"c": "eco",
+"air": false
+},
+"corvacct": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"corvalk": {
+"v": 94.7,
+"c": "eco",
+"air": true
+},
+"corvamp": {
+"v": 217.9,
+"c": "army",
+"air": true
+},
+"corveng": {
+"v": 113.0,
+"c": "army",
+"air": true
+},
+"corvipe": {
+"v": 930.0,
+"c": "static",
+"air": false
+},
+"corvoyr": {
+"v": 118.3,
+"c": "eco",
+"air": false
+},
+"corvp": {
+"v": 592.1,
+"c": "eco",
+"air": false
+},
+"corvrad": {
+"v": 118.6,
+"c": "eco",
+"air": false
+},
+"corvroc": {
+"v": 1008.6,
+"c": "army",
+"air": false
+},
+"corwin": {
+"v": 45.5,
+"c": "eco",
+"air": false
+},
+"corwolv": {
+"v": 205.7,
+"c": "army",
+"air": false
+},
+"leg_hat_halloween_mask": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"legassistdrone": {
+"v": 1.0,
+"c": "eco",
+"air": true
+},
+"legassistdrone_land": {
+"v": 1.0,
+"c": "eco",
+"air": false
+},
+"leghaap": {
+"v": 5585.7,
+"c": "eco",
+"air": false
+},
+"leghaca": {
+"v": 1428.6,
+"c": "eco",
+"air": true
+},
+"legnanotcbase": {
+"v": 1.0,
+"c": "eco",
+"air": false
+}
+}

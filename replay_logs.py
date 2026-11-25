@@ -45,7 +45,7 @@ def wrap(content: str, team: int, bot: bool) -> str:
     return head + NO_ORDERS + w[len(head):]                # right after the shim head, before the widget's code
 
 
-def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float, every: int, end: int):
+def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float, every: int, end: int, extra=()):
     wd = write_dir / "LuaUI" / "Widgets"
     wd.mkdir(parents=True, exist_ok=True)
     active, skip = [], set()
@@ -77,6 +77,9 @@ def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float
             wname = f"{bt.extract_widget_name(src, f)} T{bot_team}"
             put(f"bot_t{bot_team}_{f}", wrap(src, bot_team, bot=True), wname)
             print(f"  [T{bot_team}] {f} -> {wname}")
+    for f in extra:                                   # --extra: full-view analysis widgets, NOT shimmed (they see both teams), e.g. order_log.lua
+        src = (bt.REPO_DIR / f).read_text(encoding="utf-8")
+        put(Path(f).name, src, bt.extract_widget_name(src, f))
     bt.shadow_bar_widgets(bt.BAR_DATA_DIR / "LuaUI" / "Widgets", wd, skip)
     disabled = [n for n in sc.ui_widget_names() if n not in active]
     sc.write_byar_config(write_dir / "LuaUI" / "Config", active, disabled)
@@ -85,9 +88,9 @@ def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float
     return active
 
 
-def run(demo: Path, out: Path, bot_dir: Path, bot_team, log_teams, speed, every, end, timeout, names):
+def run(demo: Path, out: Path, bot_dir: Path, bot_team, log_teams, speed, every, end, timeout, names, extra=()):
     write_dir = Path(tempfile.mkdtemp(prefix="replaylogs_"))
-    active = setup(write_dir, bot_dir, bot_team, log_teams, speed, every, end)
+    active = setup(write_dir, bot_dir, bot_team, log_teams, speed, every, end, extra)
     exe = rc.find_engine()
     print(f"engine {exe}\nwrite dir {write_dir}\nwidgets {len(active)}: {', '.join(active)}")
     env = {**os.environ, "SPRING_DATADIR": str(bt.BAR_DATA_DIR)}
@@ -144,6 +147,7 @@ if __name__ == "__main__":
     ap.add_argument("--every", type=int, default=1800, help="[RP] probe row every N frames")
     ap.add_argument("--end", type=int, default=10 ** 7, help="stop at this frame (default: the game's end)")
     ap.add_argument("--timeout", type=int, default=5400)
+    ap.add_argument("--extra", action="append", default=[], help="repo path of a full-view analysis widget to load unshimmed (e.g. order_log.lua)")
     a = ap.parse_args()
     run(a.demo.resolve(), a.out, a.bot_dir, a.bot_team, [int(t) for t in a.log_teams.split(",") if t != ""],
-        a.speed, a.every, a.end, a.timeout, a.names.split(","))
+        a.speed, a.every, a.end, a.timeout, a.names.split(","), a.extra)

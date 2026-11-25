@@ -13,7 +13,8 @@ frames. Here a single spectator process owns the game:
     SHIM_HEAD / SHIM_TAIL below, which make it behave like a fogged player on its own team.
 
 What the shim emulates (per wrapped widget, team T):
-  - Spring.GetMyTeamID/GetMyAllyTeamID -> T; GetSpectatingState -> not spectating.
+  - Spring.GetMyTeamID -> T, GetMyAllyTeamID -> T's allyteam (Spring.GetTeamInfo; equal to T in harness games, not always in
+    lobby replays); GetSpectatingState -> not spectating.
   - Enemy units are visible only through allyteam T's LOS/radar (Spring.GetUnitLosState as seen by T):
     GetAllUnits / GetUnitsIn* / GetTeamUnits drop units T cannot see (GetUnitsIn*'s MY/ALLY/ENEMY_UNITS selectors are
     resolved against T, not the spectator); GetUnitDefID is nil for an untyped radar blip;
@@ -49,6 +50,13 @@ SHIM_HEAD = r"""-- [single-client shim, team __T__] added by single_client.py; s
 do
     local T = __T__
     local RS, RV, RWG = Spring, VFS, WG
+    -- A = T's ALLYTEAM.  Harness games number them alike, but a lobby game need not: in the user's game of 2026-11-24 (hum1) team 0
+    -- was allyteam 1, and with A = T each team's tracker saw through the ENEMY's eyes (its own units only where the enemy saw them).
+    local A = T
+    do
+        local ta = RS.GetTeamInfo and select(6, RS.GetTeamInfo(T))
+        if type(ta) == "number" then A = ta end
+    end
     local G = (getfenv and getfenv(0)) or _G
 
     -- --profile: P is this team's shim cost record. Every engine function reached through the shim goes through a timed
@@ -101,8 +109,8 @@ do
         if P then P.visN = P.visN + 1 end
         local a = spAlly(u)
         if a == nil then return 0 end
-        if a == T then return 3 end
-        local n = spLos(u, T, true)
+        if a == A then return 3 end
+        local n = spLos(u, A, true)
         if type(n) ~= "number" then return 0 end
         if n % 2 == 1 then return 3 end
         -- a blip keeps its type only if seen in LOS (4) AND on radar ever since (8), as the engine's "typed" rule
@@ -122,15 +130,15 @@ do
 
     local S = setmetatable({}, { __index = RS })
     S.GetMyTeamID       = function() return T end
-    S.GetMyAllyTeamID   = function() return T end
+    S.GetMyAllyTeamID   = function() return A end
     S.GetLocalTeamID    = function() return T end
-    S.GetLocalAllyTeamID = function() return T end
+    S.GetLocalAllyTeamID = function() return A end
     S.GetSpectatingState = function() return false, false, false end
     S.IsReplay = function() return false end
     local myPlayer = RS.GetMyPlayerID and RS.GetMyPlayerID()
     S.GetPlayerInfo = function(pid, ...)
         local r = { RS.GetPlayerInfo(pid, ...) }
-        if pid == myPlayer and r[1] ~= nil then r[3], r[4], r[5] = false, T, T end  -- spectator, team, allyteam
+        if pid == myPlayer and r[1] ~= nil then r[3], r[4], r[5] = false, T, A end  -- spectator, team, allyteam
         return unpack(r, 1, table.maxn(r))
     end
 
@@ -157,7 +165,7 @@ do
                     local r, out = f(unpack(args, 1, argc + 1)), {}
                     for i = 1, #(r or {}) do
                         local u = r[i]
-                        if spAlly(u) ~= T and vis(u) > 0 then out[#out + 1] = u end
+                        if spAlly(u) ~= A and vis(u) > 0 then out[#out + 1] = u end
                     end
                     return out
                 end
@@ -192,12 +200,12 @@ do
                             "GetUnitStockpile", "GetUnitLastAttacker", "GetUnitResources", "GetUnitCurrentCommand",
                             "GetCommandQueue" }) do
         local f = RS[name]
-        if f then S[name] = function(u, ...) if u and spAlly(u) == T then return f(u, ...) end return nil end end
+        if f then S[name] = function(u, ...) if u and spAlly(u) == A then return f(u, ...) end return nil end end
     end
 
     for _, name in ipairs({ "IsPosInLos", "IsPosInRadar", "IsPosInAirLos", "GetPositionLosState" }) do
         local f = RS[name]
-        if f then S[name] = function(x, y, z, a) return f(x, y, z, a or T) end end
+        if f then S[name] = function(x, y, z, a) return f(x, y, z, a or A) end end
     end
 
     S.GiveOrderToUnit = function(u, ...) if own(u) then return RS.GiveOrderToUnit(u, ...) end return false end
@@ -597,9 +605,10 @@ def render_script(game_type: str, map_name: str, save_replay: bool, host_port: i
         "    [MODOPTIONS]\n    {\n"
         f"        deathmode={os.environ.get('METALBOT_DEATHMODE', 'com')};\n        maxunits=3000;\n"
         f"        maxspeed={max_speed:g};\n        minspeed=1;\n"
+        + bt.tweakdefs_modoption() +
         "        allowuserwidgets=1;\n        allowunitcontrolwidgets=1;\n"
         "        allowuserscripts=1;\n    }\n\n"
-        "    [ALLYTEAM0] { numallies=0; }\n    [ALLYTEAM1] { numallies=0; }\n\n"
+        + bt.start_boxes() +
         "    [TEAM0]\n    {\n        teamleader=0;\n        allyteam=0;\n"
         "        side=Cortex;\n        rgbcolor=0.2 0.4 0.9;\n" + sp[0] + "    }\n"
         "    [TEAM1]\n    {\n        teamleader=0;\n        allyteam=1;\n"

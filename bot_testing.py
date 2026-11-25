@@ -667,6 +667,24 @@ def extract_widget_name(content: str, fallback: str) -> str:
     return m.group(1) if m else fallback
 
 
+
+def tweakdefs_modoption() -> str:
+    """METALBOT_TWEAKDEFS=<lua file>[,<lua file>...]: unit-def tweaks for the match (BAR's tweakdefs / tweakdefs1.. modoptions, base64url without
+    padding).  2026-11-24: tweakdefs/corvp_blitz.lua lets the Cortex vehicle plant build Blitz.  "" when unset."""
+    import base64
+    spec = os.environ.get("METALBOT_TWEAKDEFS", "").strip()
+    if not spec:
+        return ""
+    out = []
+    for i, f in enumerate([x for x in spec.split(",") if x.strip()]):
+        path = Path(f.strip())
+        if not path.is_absolute():
+            path = REPO_DIR / path
+        code = path.read_text(encoding="utf-8")
+        enc = base64.urlsafe_b64encode(code.encode("utf-8")).decode("ascii").rstrip("=")
+        out.append(f"        tweakdefs{'' if i == 0 else i}={enc};\n")
+    return "".join(out)
+
 def write_script(path: Path, content: str) -> None:
     """Write a Spring start-script with LF line endings (CRLF breaks TdfParser)."""
     path.write_bytes(content.encode("utf-8"))
@@ -975,6 +993,39 @@ def start_pos_override():
     return 3, out
 
 
+MAP_SIZE = 12288          # Full Metal Plate (ecosim/physics.lua MAP_X)
+START_BOX_HALF = 1500     # elmos: half-size of the "square" boxes (METALBOT_STARTBOX=square)
+# Full Metal Plate's real start boxes, read from the script of the 2026-11-21 22:05 replay (startpostype 2): team 0 the west quarter of the
+# map, team 1 the east quarter, both full height (left, top, right, bottom as map fractions).  Both default spawns lie inside them.
+REAL_START_BOXES = [(0.0, 0.0, 0.25, 1.0), (0.75, 0.0, 1.0, 1.0)]
+
+
+def start_boxes():
+    """The two [ALLYTEAMn] blocks with start boxes (BAR games have them; the bots read them with Spring.GetAllyTeamStartBox:
+    map_model.EnemyStartBox, scout_lanes).  Default = the map's real boxes (REAL_START_BOXES).  METALBOT_STARTBOX=off: no boxes (the
+    old script); "square": a square of half-size START_BOX_HALF round each spawn; a number: the same with that half-size in elmos.
+    No boxes with the map's own starts ("map")."""
+    v = os.environ.get("METALBOT_STARTBOX", "").strip().lower()
+    if v == "off" or start_pos_override()[0] != 3:
+        return "".join(f"    [ALLYTEAM{n}] {{ numallies=0; }}\n" for n in (0, 1)) + "\n"
+    boxes = list(REAL_START_BOXES)
+    if v:
+        half = START_BOX_HALF if v == "square" else float(v)
+        sv = os.environ.get("METALBOT_STARTPOS", "").strip() or DEFAULT_STARTPOS
+        if sv.lower() in ("close", "paintkid"):
+            sv = "1932,6082;9230,5857"
+        boxes = []
+        for part in sv.split(";")[:2]:
+            x, z = [float(t) for t in part.split(",")]
+            boxes.append((max(x - half, 0) / MAP_SIZE, max(z - half, 0) / MAP_SIZE,
+                          min(x + half, MAP_SIZE) / MAP_SIZE, min(z + half, MAP_SIZE) / MAP_SIZE))
+    out = ""
+    for n, (l, t, r, b) in enumerate(boxes):
+        out += (f"    [ALLYTEAM{n}]\n    {{\n        numallies=0;\n        StartRectLeft={l:.4f};\n        StartRectTop={t:.4f};\n"
+                f"        StartRectRight={r:.4f};\n        StartRectBottom={b:.4f};\n    }}\n")
+    return out + "\n"
+
+
 def _common_script_body(game_type, map_name, save_replay,
                         name0: str = "BotCtrl", name1: str = "BotB",
                         speeds: tuple = (100, 100), spectator: "str | None" = None,
@@ -999,9 +1050,10 @@ def _common_script_body(game_type, map_name, save_replay,
         # The tracker's unit_cap field reads it back.
         f"        deathmode={os.environ.get('METALBOT_DEATHMODE', 'com')};\n        maxunits=3000;\n"
         f"        maxspeed={speeds[1]:g};\n        minspeed={speeds[0]:g};\n"
+        + tweakdefs_modoption() +
         "        allowuserwidgets=1;\n        allowunitcontrolwidgets=1;\n"
         "        allowuserscripts=1;\n    }\n\n"
-        "    [ALLYTEAM0] { numallies=0; }\n    [ALLYTEAM1] { numallies=0; }\n\n"
+        + start_boxes() +
         "    [TEAM0]\n    {\n"
         "        teamleader=0;\n        allyteam=0;\n"
         "        side=Cortex;\n        rgbcolor=0.2 0.4 0.9;\n" + sp[0] + "    }\n"
@@ -1157,7 +1209,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:
