@@ -23,4 +23,7 @@ M.units = {
   { n = "corthud", share = 0.04, note = [=[Thug: NEVER built (UNIT_ALLOW) -- the share only makes the spine plan a bot lab, for rez bots (user 2026-11-25: pure Pounders for the heavy group)]=] },
   { n = "corraid", share = 0.15, note = [=[Brute]=], behaviors = { "brute_raid" } },
 }
+-- v5 (2026-11-25): the metal sink's Dragons (CORE_v5 SINK; CORE_T1G never builds them) raid in waves and help defend while they wait
+-- (unit_runtime gives a sink Dragon the stance's extras; with none they stood idle at the sink all game)
+M.extras = { { n = "corcrwh", behaviors = { "dragon_raid", "dragon_defend" }, note = [=[Sink Dragons: waves of 50 (commander, build power, AA, eco); the waiting ones help defend]=] } }
 return M

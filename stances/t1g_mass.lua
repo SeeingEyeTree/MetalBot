@@ -24,4 +24,7 @@ M.units = {
   { n = "corlevlr", share = 0.03, note = [=[Pounder: heavy_push squads (the lab's PUSH want adds more as the spine nears the enemy)]=], behaviors = { "range_kite" } },
   { n = "corshad", share = 0.03, note = [=[Whirlwind]=] },
 }
+-- v5 (2026-11-25): the metal sink's Dragons (CORE_v5 SINK; CORE_T1G never builds them) raid in waves and help defend while they wait
+-- (unit_runtime gives a sink Dragon the stance's extras; with none they stood idle at the sink all game)
+M.extras = { { n = "corcrwh", behaviors = { "dragon_raid", "dragon_defend" }, note = [=[Sink Dragons: waves of 50 (commander, build power, AA, eco); the waiting ones help defend]=] } }
 return M

@@ -47,6 +47,7 @@ $files = @(
     "metalbot_stats_tracker.lua",
     "human_control_logger.lua",
     "stance_panel.lua",
+    "human_panel.lua",
     "ledger_logger.lua",
     "bar_framework\escape_guard.lua",
     "bar_framework\nano_broker.lua",
