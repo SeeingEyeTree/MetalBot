@@ -159,6 +159,29 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 - **Open:** KPF 47 (heavy group control), KPF 48 (rez bots nearest-first + repair).
 - **Notes:** `knowledge/sessions/t1_goals_2026-11-23.md`.
 
+**2026-11-25: unit-controller speed refactor + log channels (CORE_v5).**
+- **Measure:** `python speed_bench.py run <demo> --out runs_speed/<tag> [--digest] [--fn]` plays a fixed real-game replay in BAR (Lua 5.1)
+  with the repo's code and the profiler on; `speed_bench.py report <dirs...>` gives unit-controller s per game-minute, MB allocated,
+  frames over 16/33/50 ms, and `[ODIG]` order digests.
+  - The digests have two reproducible branches from minute 14: a run that matches either one decided identically.
+  - The benchmark demo is named in the script's docstring.
+- **Profiler:** `[UPROF]` lists every tag with call counts; `ad/...` and `ca/...` are sub-tags. `METALBOT_LUAPROF=1` turns it on in eco_sim
+  and in `bot_testing.py` games.
+- **Stage 1** (identical orders: order_check plus the digests): min 13-18 55.9 → 32.3 s, minute 15 at 3.5 ms per frame.
+  - enemy_intel: armed / factory / eco record subsets per version.
+  - Grid clustering in bomb_run and click_army.
+  - FlankTarget / BPTargets cached per EI version.
+  - spy_bomb skips the spy pass when there are no spies.
+  - area_defence's EdgeAt cache.
+- **Stage 3:** unit_runtime `FAST_REPLAN = false` (on in CORE_v5) re-plans at 2 Hz in fights, not 4. One game vs CORE_T1G: won on phi.
+- **Logs:** `bar_framework/log.lua` channels.
+  - Off by default: TML, DEF, NC, AW, LIFT, SINK, LO, PUSH, AV, SPY, BEH, RKITE.
+  - Turn them on with `bot_testing.py --log TML,DEF` or `METALBOT_LOG` (`threat_map_viz` needs TML).
+  - `[CK]` folds its repeating rows. A real team log: 8.6 → 2.0 MB. `log_volume.py <log>` shows the volume per tag.
+- **Notes:** `knowledge/tracking_log.md` #7, KPF 20; the plan (world model, scheduler) is in the user's plans folder (`the-unit-controller-is-jiggly-rossum.md`).
+
+**2026-11-25: human takeover for any bot.** `python candidates/derive_human.py <bot folder> [--name N]` makes `<bot>_HUMAN` (three controllers wrapped with `bar_framework/human_takeover.lua`; refuses monolithic controllers such as DEFENCE_BOT's). In game: ordering a unit takes it, `/mine` `/mineall` take, `/bot` `/botall` give back, `/htauto on|off`, `/htstatus`; `human_panel.lua` (deployed) has the buttons and rings your units. A hand-over makes army_broker forget the unit's duty so a unit handed back is ordered afresh. Formation-drag orders (Lua) bypass auto-take: take first. `/mine` and TAKE SELECTED take any mobile unit (cons, rez bots too; con_broker lets go of a taken con), `/minecons` takes every con and rez bot; auto-take and `/mineall` stay army-only. **Always mine:** `/always` (selected types), `/always tiger`, `/always off tiger`, `/always clear`, `/always list`; or `derive_human.py --always tiger,corkarg` -- a flagged type is yours from the moment it is built. Not yet tried in a real game.
+
 **2026-11-24/25: tempo measures (report only; no bot change).**
 - **Card and bank:** `tempo.py` (printed by `match_summary.py`). Compare games side by side with
   `python tempo.py a.json:TEAM:LABEL ...`.

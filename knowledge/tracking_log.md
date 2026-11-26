@@ -179,3 +179,27 @@ Keep it light: a measure that does not separate before from after on real runs i
   `[TRK] init` with `fullview=0` and an army count far below the order log's means fogging is wrong.
 - **Fix.** The shim takes the allyteam from `Spring.GetTeamInfo`. hum1 after the fix: army 42% forward, contact 21% (of the whole army).
   Earlier rebuilds of lobby games with swapped numbering are suspect (tracker, ledger and state-dump rows); the order log is not.
+
+## 7. The unit controller's cost grew with unit count, and nothing measured it on a real game (2026-11-25, speed refactor)
+- **Problem.** In a real 3,400-unit game (Full Metal Plate, 2026-11-25) the unit controller averaged 11 ms per sim frame at 15:00,
+  with frames up to 400 ms and ~1.1 GB of Lua garbage per game-minute.
+- **Root cause.** Three patterns, each repeated across the modules:
+  - Linear scans inside loops. `EI.ThreatAt` walked every remembered enemy record, buildings included, for each candidate / bomber / group;
+    bomb_run's clustering compared every enemy building with every other one.
+  - Derived lists rebuilt by each caller, for each group (RaidTargets, FlankTarget's scores, BPTargets).
+  - Planners re-run 4 times a second in fights (click_army, area_defence, raid_response).
+  - On top of that, the spy_bomb group pass ran with no spies at all.
+- **Why nothing flagged it:**
+  - `--profile` reports per-widget time but runs on live games, where both bots differ every run;
+  - eco_sim's `[UPROF]` runs under LuaJIT with no enemy, so every enemy-scaled path was idle;
+  - the `[UPROF]` rows printed only the top 14 tags, and area_defence had no tag (it turned out to be the biggest subsystem).
+- **Measure added:** `speed_bench.py`.
+  - What it does: plays a fixed real-game replay in BAR (Lua 5.1) with the current code, then reports unit-controller seconds per
+    game-minute, MB allocated and frames over 16/33/50 ms.
+  - `--digest`: compares order digests between code versions. The replay takes one of two reproducible branches from minute 14, so a
+    run must match one of them.
+  - The profiler prints every tag with its call count, and it has sub-tags (`ad/...`, `ca/...`, `--fn`).
+- **Numbers** (minutes 13-18 of the benchmark game):
+  - Before: 55.9 s; minute 15 at 6.4 ms per frame (11.0 in the first profile, before the earlier speed pass).
+  - After stage 1, with identical orders: 32.3 s; minute 15 at 3.5 ms per frame.
+  - Team log: 8.6 → 2.0 MB (log channels, `log_volume.py`).

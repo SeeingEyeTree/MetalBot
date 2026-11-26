@@ -93,6 +93,26 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
 - [ ] **KPF 20. Spread orders over frames** (QoL lag). *Part done 2026-11-22:* the macro tick runs 3 frames and the lab tick 41 frames
   after the unit controller's planning frames (`TICK_PHASE`, on in CORE_v4). Still open: spread a module's units over its period, skip an
   order identical to the unit's current command (only army_broker does), batch with `GiveOrderToUnitArray`; measure with `--profile`.
+  *More done 2026-11-25 (speed pass, user: "making it faster is more important"):*
+  - click_army `SPREAD_STRIDE` 4 (default on): each attack group's update runs 4 frames after the previous one, not all in the planning
+    frame (`M.Step`, every frame). The behaviour host ticks at frame % 15 == 8 (was every 10 frames, on the planning frame).
+  - click_army skips a claim repeating the unit's last one (same command / target, < 100 elmos, < 45 frames: `CLAIM_SKIP_*`).
+  - Garbage: BPNear's per-unit `RaidTargets` rebuild cached per frame (`EI.Version`), focus fire pools its tables, one claim spec per unit,
+    idle_value numeric grid keys.
+  - eco_sim CORE_v5 20 min: unit controller 88 s -> ~55-60 s, garbage 6.8 -> 3.4 GB, worst frame ~100 -> ~75 ms (click_army 53-99 -> 33 ms).
+    `METALBOT_LUAPROF=1` (eco_sim only) logs `[UPROF]` time / worst call / MB per subsystem.
+  - Left: the other 1 Hz subsystems still share the planning frame (push, raid_response, area_defence, muster); the behaviour host rebuilds
+    a record per unit per tick (stun_target keeps them, so they cannot be pooled as is).
+  *Speed refactor 2026-11-25 (later; plan + diagnosis: tracking_log #7):*
+  - Stage 1 (identical orders): min 13-18 of the benchmark replay 55.9 → 32.3 s. Measured with `python speed_bench.py run <demo> --out
+    runs_speed/<tag> --digest` / `speed_bench.py report`.
+  - Log channels (`bar_framework/log.lua`): team log 8.6 → 2.0 MB.
+  - Stage 3 started: unit_runtime `FAST_REPLAN = false` (CORE_v5) drops the extra 10 / 20-frame planner passes (re-plan at 2 Hz).
+  - Left:
+    - area_defence threats / walls;
+    - click_army's per-group UpdateAttack;
+    - publish, threat_echo, push (idle_value), UnitDamaged's per-hit contact tables;
+    - the world model / scheduler stages of the plan.
 - [ ] **KPF 28. Systems blackboard, so a goal layer can see everything** (session note, "Can the systems talk to each other?").
   - Up: `mb.eco` (eco side state), `mb.owners` (army_broker value per duty), `mb.groups` (per click_army group), the death ledger's trade,
     combat strength.
@@ -151,6 +171,15 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
 - [ ] **KPF 48. Rez bots: reclaim the thing nearest to them, and repair** (2026-11-25, user). `rez_broker.lua`'s wreck job should pick the
   wreck nearest the rez bot (not the best-valued one far away), and the rez bots should repair damaged army units / buildings near them as a
   job of their own (`RB.AddJob`: repair already exists as a job kind -- check that it fires and is near-first).
+- [ ] **KPF 49. Enemy scouts that attack are ignored** (2026-11-25, user, playing vs CORE_v5 / CORE_T1G: "the bot does not respond to scouts
+  attacking it at all. I was able to kill many cons with just some scouts"). Part of a larger look at the early game the user wants to do.
+  Leads, not checked yet:
+  - area_defence's "worth answering" floor (`THREATS.MIN_VALUE_INC_S` 3 s of income, `MIN_VALUE_FLOOR` 25) grows with income, so a few
+    armed scouts (Rascals, Fleas) fall under it.
+  - Scouts are discounted unless within `SCOUT_RAID_R` (900 in CORE_v4 / T1G) of an area member. Cons out on the line, the nano-column
+    fronts or a spine block may be outside every area.
+  - Nothing makes a con under fire flee or ask for help; there is no measure of cons lost to scouts. The tracker has `lost_to_scouts_mv`
+    (2026-11-24 tempo fields): start from it.
 
 ### To verify (not seen yet)
 - [ ] **KPF 19. Possible live bugs:** a nil `GetUnitDefID` in `unit_runtime.lua:972` (scouts) and `air_lift.lua:154`, seen in replay

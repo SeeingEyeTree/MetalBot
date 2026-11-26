@@ -757,6 +757,13 @@ def copy_shared_deps(widgets_dir: Path, skip: set) -> None:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(lua_file.read_bytes())
         # METALBOT_LOG=TML,DEF (or --log TML,DEF): turn debug log channels back on (bar_framework/log.lua; most are off by default, 2026-11-25)
+        # METALBOT_LUAPROF=1 (or fn): the unit_runtime profiler in BAR ([UPROF] rows; bar_framework/metalbot_luaprof.flag)
+        prof_spec = os.environ.get("METALBOT_LUAPROF", "").strip()
+        pflag = fw_dst / "metalbot_luaprof.flag"
+        if prof_spec:
+            pflag.write_text(prof_spec + chr(10), encoding="utf-8")
+        elif pflag.exists():
+            pflag.unlink()
         log_spec = os.environ.get("METALBOT_LOG", "").strip()
         flag = fw_dst / "metalbot_log.flag"
         if log_spec:
