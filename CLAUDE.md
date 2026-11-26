@@ -254,6 +254,13 @@ history came along (`git subtree split`). The split changed no order: `order_che
 
 ## Bot structure
 
+**Performance rules (user 2026-11-25): read `bar_framework/PERFORMANCE.md` before adding a module or feature.**
+- Use the shared data, not a private loop: `UQ.snapshot`, `EI.ArmedRecords` / `FactoryRecords` / `EcoRecords`, caches keyed on `EI.Version()`.
+- Nothing O(n²) over units, records or buildings: use a grid, a field, a subset or top-K, or push back on the feature.
+- Planners at 1-2 Hz; per-event callins O(1).
+- New debug rows on a `log.lua` channel, off by default.
+- Measure with `speed_bench.py`.
+
 A bot is a **folder** containing three Lua widget files:
 
 | File | Responsibility |
