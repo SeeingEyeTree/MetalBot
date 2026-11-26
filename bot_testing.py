@@ -756,6 +756,13 @@ def copy_shared_deps(widgets_dir: Path, skip: set) -> None:
             out = fw_dst / lua_file.relative_to(fw_src)
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(lua_file.read_bytes())
+        # METALBOT_LOG=TML,DEF (or --log TML,DEF): turn debug log channels back on (bar_framework/log.lua; most are off by default, 2026-11-25)
+        log_spec = os.environ.get("METALBOT_LOG", "").strip()
+        flag = fw_dst / "metalbot_log.flag"
+        if log_spec:
+            flag.write_text(log_spec + chr(10), encoding="utf-8")
+        elif flag.exists():
+            flag.unlink()
 
 
 def setup_player(write_dir: Path, bot_files: list, team_id: int, suffix: str,
@@ -1209,7 +1216,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]", "[OFF]", "[COV]", "[HT]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:
@@ -1941,6 +1948,9 @@ def main() -> None:
                         "the game-time limit is not reached by then. Default: long enough "
                         "for --end-minutes (first 10 min at 80 frames/s, the rest at 30, + 300s), min %ds" % DEFAULT_DURATION)
     p.add_argument("--save-replay", action="store_true", default=None)
+    p.add_argument("--log", default=None,
+                   help="debug log channels to turn on, e.g. TML,DEF (bar_framework/log.lua; same as METALBOT_LOG). "
+                        "TML is needed for threat_map_viz.py")
     p.add_argument("--map", default=MAP_NAME, dest="map_name")
     p.add_argument("--end-minutes", type=float, default=None, dest="end_minutes",
                    help="game minutes after which both commanders self-destruct and the "
@@ -1974,6 +1984,8 @@ def main() -> None:
     p.add_argument("--save-result", metavar="PATH",
                    help="Write result.json to this path after the match")
     args = p.parse_args()
+    if args.log:
+        os.environ["METALBOT_LOG"] = args.log
 
     # A game against INACTIVE_BOT (the pure-eco test, user 2026-10-30) defaults to what the CORE_v4 eco games used: one engine process
     # (--server single), 20 game-minutes, a replay, and METALBOT_DEATHMODE=neverend -- the bot's army walking over and killing the idle

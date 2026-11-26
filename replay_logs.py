@@ -36,13 +36,44 @@ do
     Spring.SendCommands = function() end
 end
 """
+# METALBOT_ORDER_DIGEST=1 (speed_bench.py --digest): the stubs also fold every order into a running hash, printed once a game-minute per
+# widget as "[ODIG] <widget> m=<minute> n=<orders> h=<hash>".  The replay is the same game every run and the bot's orders change nothing in
+# it, so two runs of code that decides the same print the same rows (2026-11-25: the check for refactors on a real, enemy-rich game).
+DIGEST_ORDERS = r"""
+do
+    local label, h, n, lastM = "__LABEL__", 0, 0, -1
+    local floor = math.floor
+    local function mix(v) h = (h * 131 + v) % 4294967291 end
+    local function num(v) if type(v) == "number" then mix(floor(v * 10 + 0.5) % 4294967291) elseif type(v) == "string" then mix(#v); for i = 1, #v do mix(v:byte(i)) end elseif type(v) == "boolean" then mix(v and 7 or 3) else mix(1) end end
+    local function opts(o) if type(o) == "table" then mix(#o + 100); for i = 1, #o do num(o[i]) end; for k, v in pairs(o) do if type(k) == "string" then num(k); num(v) end end else num(o) end end
+    local function params(p) if type(p) == "table" then mix(#p + 1000); for i = 1, #p do num(p[i]) end else num(p) end end
+    local function tick()
+        local f = Spring.GetGameFrame and Spring.GetGameFrame() or 0
+        local m = floor(f / 1800)
+        if m ~= lastM then
+            if lastM >= 0 then Spring.Echo(string.format("[ODIG] %s m=%d n=%d h=%.0f", label, lastM, n, h)) end
+            lastM = m
+        end
+    end
+    local function units(u) if type(u) == "table" then local ids = {}; for k, v in pairs(u) do ids[#ids + 1] = type(k) == "number" and k or v end; table.sort(ids); for i = 1, #ids do num(ids[i]) end else num(u) end end
+    Spring.GiveOrderToUnit = function(uid, cmd, p, o) tick(); n = n + 1; mix(11); num(uid); num(cmd); params(p); opts(o); return false end
+    Spring.GiveOrderToUnitArray = function(u, cmd, p, o) tick(); n = n + 1; mix(12); units(u); num(cmd); params(p); opts(o); return false end
+    Spring.GiveOrderToUnitMap = function(u, cmd, p, o) tick(); n = n + 1; mix(13); units(u); num(cmd); params(p); opts(o); return false end
+    Spring.GiveOrderArrayToUnit = function(uid, arr) tick(); n = n + 1; mix(14); num(uid); for _, c in ipairs(arr or {}) do num(c[1]); params(c[2]); opts(c[3]) end; return false end
+    Spring.GiveOrderArrayToUnitArray = function(u, arr) tick(); n = n + 1; mix(15); units(u); for _, c in ipairs(arr or {}) do num(c[1]); params(c[2]); opts(c[3]) end; return false end
+    Spring.GiveOrder = function(cmd, p, o) tick(); n = n + 1; mix(16); num(cmd); params(p); opts(o); return false end
+end
+"""
 
 
-def wrap(content: str, team: int, bot: bool) -> str:
+def wrap(content: str, team: int, bot: bool, label: str = "") -> str:
     w = sc.wrap(content, team, f"T{team}", bot=bot)
     head = sc.SHIM_HEAD.replace("__T__", str(team)).replace("__PROF__", "false")
     assert w.startswith(head)
-    return head + NO_ORDERS + w[len(head):]                # right after the shim head, before the widget's code
+    stub = NO_ORDERS
+    if bot and os.environ.get("METALBOT_ORDER_DIGEST"):
+        stub += DIGEST_ORDERS.replace("__LABEL__", label or "bot")
+    return head + stub + w[len(head):]                     # right after the shim head, before the widget's code
 
 
 def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float, every: int, end: int, extra=()):
@@ -75,7 +106,7 @@ def setup(write_dir: Path, bot_dir: Path, bot_team: int, log_teams, speed: float
         for f in BOT_FILES:
             src = (bot_dir / f).read_text(encoding="utf-8")
             wname = f"{bt.extract_widget_name(src, f)} T{bot_team}"
-            put(f"bot_t{bot_team}_{f}", wrap(src, bot_team, bot=True), wname)
+            put(f"bot_t{bot_team}_{f}", wrap(src, bot_team, bot=True, label=f.replace("_controller.lua", "")), wname)
             print(f"  [T{bot_team}] {f} -> {wname}")
     for f in extra:                                   # --extra: full-view analysis widgets, NOT shimmed (they see both teams), e.g. order_log.lua
         src = (bt.REPO_DIR / f).read_text(encoding="utf-8")

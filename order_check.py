@@ -19,6 +19,7 @@ SCENARIOS = {                       # name -> eco_sim.py run args
     "STANCE_ECO2_vac": ["--bot", "candidates/STANCE_ECO2", "--seed", "4"],
     "CORE_ROWS_ECO": ["--bot", "candidates/CORE_ROWS_ECO", "--seed", "1", "--no-vacuum"],   # the old eco-rows baseline (restored 2026-10-30)
     "CORE_v4":     ["--bot", "candidates/CORE_v4", "--seed", "1", "--no-vacuum"],          # the main bot (2026-10-30)
+    "CORE_v5":     ["--bot", "candidates/CORE_v5", "--seed", "1", "--no-vacuum"],          # CORE_T1G + offshoots + sink (2026-11-25; the speed pass's profiled bot)
 }
 # (2026-10-30: the CORE scenario is gone -- machines/core_default.lua names stances the user deleted, so CORE no longer plays like RAID_BOT)
 # A scenario with no baseline of its own is compared with another scenario's baseline: CORE (the config-driven bot) must play

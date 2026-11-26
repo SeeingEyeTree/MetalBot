@@ -30,6 +30,9 @@ import subprocess
 import sys
 import time
 
+# every log channel on in the suites (bar_framework/log.lua turns debug rows off by default since 2026-11-25; tests read some of them)
+os.environ.setdefault("METALBOT_LOG", "ALL")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests")
 

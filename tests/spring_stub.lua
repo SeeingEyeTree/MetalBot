@@ -328,6 +328,7 @@ Spring = setmetatable({
     end,
     GetFactoryCommands = function(id, n) if n == 0 then return 0 end return {} end,
     GetUnitsInCylinder = function(x, z, r, team)
+        if team ~= nil and (type(team) ~= "number" or team < 0) then team = nil end      -- (MY / ALLY / ENEMY_UNITS selectors: all units, as in eco_sim; callers filter by ally)
         local out = {}
         for id, u in pairs(W.units) do
             if (team == nil or u.team == team) and (u.x - x) ^ 2 + (u.z - z) ^ 2 <= r * r then
