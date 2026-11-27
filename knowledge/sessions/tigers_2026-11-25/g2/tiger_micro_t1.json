@@ -1,0 +1,213 @@
+{
+ "unit": "correap",
+ "team": 1,
+ "def": {
+  "range": 410,
+  "hp": 5300,
+  "speed": 69.0,
+  "cost": 690
+ },
+ "first_seen": "8:24",
+ "built": 14,
+ "lost": 2,
+ "alive_by_min": {
+  "8": 1,
+  "9": 2,
+  "10": 3,
+  "11": 5,
+  "12": 5,
+  "13": 7,
+  "14": 9,
+  "15": 11,
+  "16": 12,
+  "17": 12,
+  "18": 12,
+  "19": 12
+ },
+ "contact_samples": 7169,
+ "contact_frac": 0.745,
+ "range_ratio_contact": {
+  "0.1": 0.43,
+  "0.25": 0.61,
+  "0.5": 0.82,
+  "0.75": 1.01,
+  "0.9": 1.14
+ },
+ "range_ratio_at_shot": {
+  "0.1": 0.38,
+  "0.25": 0.56,
+  "0.5": 0.73,
+  "0.75": 0.89,
+  "0.9": 0.99
+ },
+ "contact_bands": {
+  "inside_0.6": 0.238,
+  "0.6-0.85": 0.299,
+  "0.85-1.05 (edge)": 0.263,
+  "outside_1.05": 0.201
+ },
+ "shots": 2357,
+ "group_in_contact": {
+  "0.1": 4,
+  "0.5": 11,
+  "0.9": 12
+ },
+ "group_all": {
+  "0.1": 1,
+  "0.5": 10,
+  "0.9": 12
+ },
+ "support_over_own_value": {
+  "0.1": 0.25,
+  "0.5": 0.88,
+  "0.9": 2.74
+ },
+ "our_value_over_enemy_within_900": {
+  "0.1": 1.59,
+  "0.5": 2.95,
+  "0.9": 6.74
+ },
+ "movement_in_contact": {
+  "sideways": 0.666,
+  "away": 0.097,
+  "toward": 0.147,
+  "still": 0.091
+ },
+ "radial_speed_frac": {
+  "0.1": -0.59,
+  "0.5": 0.03,
+  "0.9": 0.78
+ },
+ "forward_back_flips_per_contact_min": 8.8,
+ "pullbacks": [
+  {
+   "uid": 6287,
+   "t": "10:55",
+   "hp": 0.18,
+   "dE0": 47.0,
+   "dE_max_20s": 47.0,
+   "nT0": 1,
+   "nT_after_10s": null,
+   "repair_orders": 0,
+   "healed_to_80": null,
+   "back_in_fight": null,
+   "died": true,
+   "hp_max_after": 0.18,
+   "last_seen": "10:56"
+  },
+  {
+   "uid": 28030,
+   "t": "11:10",
+   "hp": 0.28,
+   "dE0": 48.0,
+   "dE_max_20s": 48.0,
+   "nT0": 1,
+   "nT_after_10s": null,
+   "repair_orders": 0,
+   "healed_to_80": null,
+   "back_in_fight": null,
+   "died": true,
+   "hp_max_after": 0.28,
+   "last_seen": "11:11"
+  }
+ ],
+ "pullback_summary": {
+  "n": 2,
+  "healed_80": 0,
+  "back_in_fight": 0,
+  "died": 2,
+  "with_repair_orders": 0
+ },
+ "heals": [
+  {
+   "uid": 8996,
+   "t": "15:26",
+   "hp_from": 0.38,
+   "hp_to": 0.54,
+   "secs": 60,
+   "rez_near": 2,
+   "in_contact_frac": 0.68,
+   "dE_min": 93.0
+  },
+  {
+   "uid": 8996,
+   "t": "16:27",
+   "hp_from": 0.55,
+   "hp_to": 0.81,
+   "secs": 48,
+   "rez_near": 3,
+   "in_contact_frac": 0.55,
+   "dE_min": 38.0
+  },
+  {
+   "uid": 1748,
+   "t": "18:22",
+   "hp_from": 0.35,
+   "hp_to": 0.51,
+   "secs": 60,
+   "rez_near": 3,
+   "in_contact_frac": 0.38,
+   "dE_min": 169.0
+  },
+  {
+   "uid": 1748,
+   "t": "19:23",
+   "hp_from": 0.52,
+   "hp_to": 0.99,
+   "secs": 18,
+   "rez_near": 2,
+   "in_contact_frac": 0.0,
+   "dE_min": -1
+  }
+ ],
+ "heal_summary": {
+  "n": 4,
+  "hp_regained": 1.05,
+  "start_hp": {
+   "0.1": 0.35,
+   "0.5": 0.52,
+   "0.9": 0.55
+  },
+  "out_of_range_while_healing": 0.25,
+  "rez_near": 1.0
+ },
+ "repair_orders_total": 6,
+ "repairers": {
+  "cornecro": 4,
+  "corck": 2
+ },
+ "orders": {
+  "MOVE": 8401,
+  "GUARD": 37,
+  "50": 14,
+  "FIRE_STATE": 14,
+  "FIGHT": 10,
+  "ATTACK": 7
+ },
+ "orders_shift_frac": 0.0,
+ "orders_per_unit_min": 105.84,
+ "orders_per_unit_min_in_contact": 112.42,
+ "order_batch_size": {
+  "0.5": 7,
+  "0.9": 12
+ },
+ "kills": 157,
+ "kill_value": 24325,
+ "kills_by_type": {
+  "corgator": 81,
+  "corraid": 39,
+  "corlevlr": 13,
+  "corfav": 10,
+  "cornecro": 10,
+  "corcv": 2,
+  "corap": 1,
+  "corvrad": 1
+ },
+ "lost_value": 1380,
+ "killed_by": {
+  "corgator": 2
+ },
+ "damage_taken_from": {
+  "?": 38053
+ }
+}

@@ -1,0 +1,29 @@
+engine C:\Users\malco\AppData\Local\Programs\Beyond-All-Reason\data\engine\recoil_2026.09.03\spring-headless.exe
+write dir C:\Users\malco\AppData\Local\Temp\replaylogs_4o0519xm
+widgets 10: Replay Probe, Single GC, Stats Tracker T0, Ledger Logger T0, State Dump T0, Stats Tracker T1, Ledger Logger T1, State Dump T1, MetalBot Order Log, MetalBot Unit Micro Log
+  frame 1800 (1:00) after 170s
+  frame 3600 (2:00) after 200s
+  frame 5400 (3:00) after 260s
+  frame 7200 (4:00) after 310s
+  frame 9000 (5:00) after 371s
+  frame 10800 (6:00) after 451s
+  frame 12600 (7:00) after 631s
+  frame 14400 (8:00) after 1232s
+  frame 16200 (9:00) after 1242s
+  frame 18000 (10:00) after 1252s
+  frame 19800 (11:00) after 1262s
+  frame 21600 (12:00) after 1282s
+  frame 23400 (13:00) after 1302s
+  frame 25200 (14:00) after 1332s
+  frame 27000 (15:00) after 1363s
+  frame 28800 (16:00) after 1403s
+  frame 30600 (17:00) after 1443s
+  frame 32400 (18:00) after 1483s
+  frame 34200 (19:00) after 1523s
+  frame 36000 (20:00) after 1574s
+  frame 41400 (23:00) after 1594s
+done in 1597s, last probe frame 41400; saved to knowledge\sessions\tigers_2026-11-25\g1
+removed widgets: none; error lines: 3
+   [t=00:00:10.913174][f=-000001] Error: [SetConfigInt] key "AdvSky" is deprecated
+   [t=00:00:25.178747][f=-000001] [weapondefs.lua] Error: removed ceg_test_projectile_unit_ceg_test_projectile weaponDef, missing model
+   [t=00:01:14.599851][f=-000001] Error: Could not finalize groundFX texture atlas. Use fewer/smaller textures.

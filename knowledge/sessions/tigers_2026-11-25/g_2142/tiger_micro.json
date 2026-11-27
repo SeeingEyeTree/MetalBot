@@ -1,0 +1,142 @@
+{
+ "unit": "correap",
+ "team": 0,
+ "def": {
+  "range": 410,
+  "hp": 5300,
+  "speed": 69.0,
+  "cost": 690
+ },
+ "first_seen": "10:41",
+ "built": 9,
+ "lost": 1,
+ "alive_by_min": {
+  "10": 1,
+  "11": 3,
+  "12": 6,
+  "13": 8,
+  "14": 8
+ },
+ "contact_samples": 617,
+ "contact_frac": 0.309,
+ "range_ratio_contact": {
+  "0.1": 0.29,
+  "0.25": 0.46,
+  "0.5": 0.72,
+  "0.75": 1.04,
+  "0.9": 1.2
+ },
+ "range_ratio_at_shot": {
+  "0.1": 0.25,
+  "0.25": 0.38,
+  "0.5": 0.55,
+  "0.75": 0.81,
+  "0.9": 0.95
+ },
+ "contact_bands": {
+  "inside_0.6": 0.395,
+  "0.6-0.85": 0.206,
+  "0.85-1.05 (edge)": 0.159,
+  "outside_1.05": 0.24
+ },
+ "shots": 177,
+ "group_in_contact": {
+  "0.1": 2,
+  "0.5": 4,
+  "0.9": 4
+ },
+ "group_all": {
+  "0.1": 1,
+  "0.5": 3,
+  "0.9": 4
+ },
+ "support_over_own_value": {
+  "0.1": 0.7,
+  "0.5": 1.45,
+  "0.9": 3.77
+ },
+ "our_value_over_enemy_within_900": {
+  "0.1": 0.91,
+  "0.5": 3.62,
+  "0.9": 12.81
+ },
+ "movement_in_contact": {
+  "toward": 0.147,
+  "sideways": 0.595,
+  "away": 0.204,
+  "still": 0.053
+ },
+ "radial_speed_frac": {
+  "0.1": -0.81,
+  "0.5": -0.07,
+  "0.9": 0.78
+ },
+ "forward_back_flips_per_contact_min": 4.7,
+ "pullbacks": [
+  {
+   "uid": 27167,
+   "t": "12:29",
+   "hp": 0.28,
+   "dE0": 69.0,
+   "dE_max_20s": 133.0,
+   "nT0": 3,
+   "nT_after_10s": null,
+   "repair_orders": 0,
+   "healed_to_80": null,
+   "back_in_fight": null,
+   "died": true,
+   "hp_max_after": 0.28,
+   "last_seen": "12:32"
+  }
+ ],
+ "pullback_summary": {
+  "n": 1,
+  "healed_80": 0,
+  "back_in_fight": 0,
+  "died": 1,
+  "with_repair_orders": 0
+ },
+ "heals": [],
+ "heal_summary": {
+  "n": 0,
+  "hp_regained": 0,
+  "start_hp": null,
+  "out_of_range_while_healing": 0.0,
+  "rez_near": 0.0
+ },
+ "repair_orders_total": 3,
+ "repairers": {
+  "cornecro": 2,
+  "corfav": 1
+ },
+ "orders": {
+  "MOVE": 389,
+  "ATTACK": 41,
+  "FIGHT": 34,
+  "INSERT": 21,
+  "50": 9,
+  "FIRE_STATE": 9,
+  "GUARD": 4
+ },
+ "orders_shift_frac": 0.053,
+ "orders_per_unit_min": 30.47,
+ "orders_per_unit_min_in_contact": 48.04,
+ "order_batch_size": {
+  "0.5": 2,
+  "0.9": 4
+ },
+ "kills": 20,
+ "kill_value": 3190,
+ "kills_by_type": {
+  "corgator": 13,
+  "corraid": 6,
+  "corlevlr": 1
+ },
+ "lost_value": 690,
+ "killed_by": {
+  "corraid": 1
+ },
+ "damage_taken_from": {
+  "?": 8386
+ }
+}
