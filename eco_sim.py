@@ -22,7 +22,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.join(ROOT, "ecosim", "runs")
-DEFAULT_BOT = "candidates/CORE_v4"
+DEFAULT_BOT = "candidates/CORE_v5"   # (2026-11-26: CORE_T1G_AIR promoted; was CORE_v4)
 WIDGETS = ["macro_controller.lua", "lab_controller.lua", "unit_controller.lua"]
 
 

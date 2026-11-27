@@ -180,6 +180,27 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
     fronts or a spine block may be outside every area.
   - Nothing makes a con under fire flee or ask for help; there is no measure of cons lost to scouts. The tracker has `lost_to_scouts_mv`
     (2026-11-24 tempo fields): start from it.
+- [ ] **KPF 50. The nano-column block stalls when the T1 air plants answer raids** (2026-11-26, CORE_T1G_AIR game 9 vs CORE_T1G).
+  - **What happened:** the block's mexes stayed at 103 from 7:30 to 10:00 with no losses (CORE_T1G: 103 -> 208), and income at 10:30 was 279 vs 528.
+    Only T1 air cons build the block. They come from the one or two T1 air plants, which spent 7:00-9:00 on Shurikens / Valiants for raid answers.
+    `CON HOLD` also skips air-con orders while the air labs answer a raid, and the block had 0-10 air cons vs CORE_T1G's 3-27.
+    In game 8 the cons came first (31 vs 20 at 10:00) and the game stayed even. This is the main source of game-to-game spread: an early raid at
+    the wrong moment costs half the income 3 minutes later.
+  - **User: "Air cons are really just a convenience. Bot cons can do the same thing and are less vulnerable.** T2 eco you kind of need air cons
+    since you are building buildings that are blocked off from all ground paths."
+  - **To do:** let T1 bot cons (from the spine's bot labs) build the block's T1 rows; keep air cons for T2 cells with no ground path. Add a measure:
+    air / bot cons on the block vs wanted, and the mex count flat for 60 s with no losses.
+- [ ] **KPF 51. The spine needs work** (2026-11-26, user, watching CORE_T1G_AIR: "This was more of a spine problem than anything else ... The spine
+  could use some work").
+  - Seen in CORE_T1G_AIR games 7-10: the labs ran at 14-30% (`lab_util`) while metal floated (165k banked at 20:00 in game 8, income 1.2k -> 3.3k m/s
+    from 17:00); the spine's labs and nanos grew far slower than the income.
+  - The spine's reclaim of labs the plan drops waited RECLAIM_DELAY (30 s) and a free con (now `FAST_CLEAR`, `RECLAIM_ON_STALL`, `[SLOT] ... reclaimed
+    N s after it became surplus` rows).
+  - `GRID.PULL = "home"` (grow round the base) is new and only seen in a few games.
+  - Game 13 (CORE_T1G_AIR vs CORE_T1G_CLOAK): from 19:06 the spine "wants 31 more coraap" (free slots 21, wide) and built none in 6 minutes; the T2
+    air came only from the nano columns' reserved lab spots (9 labs).  A spine T2 air plant needs a T2 air con; check who places it.
+  - Same game: 11 labs stood surplus for up to 347 s after the burst -- clearing needed a spine con in range even with `FAST_CLEAR`.  Fixed
+    (nanos in reach are enough; a clear whose lab is gone is done).
 
 ### To verify (not seen yet)
 - [ ] **KPF 19. Possible live bugs:** a nil `GetUnitDefID` in `unit_runtime.lua:972` (scouts) and `air_lift.lua:154`, seen in replay

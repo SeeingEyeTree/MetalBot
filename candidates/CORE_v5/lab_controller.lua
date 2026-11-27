@@ -1,6 +1,11 @@
--- CORE_v5 (2026-11-25, user: "take core T1 call it v5 enable the sink"): CORE_T1G + SPINE OFFSHOOTS (slot_spine GRID OFFSHOOTS: two small
--- lattices at the far edges of the base that grow slowly, faster on a side that keeps being raided, and build the defenders for a raid on
--- their side; area_defence OFFSHOOTS) + the Dragon sink back on.  Notes: knowledge/bots/spine_offshoots_2026-11-25.md.  CORE_T1G follows.
+-- CORE_v5 (promoted 2026-11-26, user: "This can be promoted as CORE v5 it is pretty good"): CORE_T1G_AIR -- the T1 raid opener, a T1 bomber
+-- timing attack, an eco burst, then T2 air (knowledge/bots/core_t1g_air_2026-11-26.md).  The previous CORE_v5 is frozen as CORE_v5_1125.
+-- CORE_T1G_AIR v2 (2026-11-26, user after v1's 0-of-3: "using t1 bombers instead of t2 might be better ... 23k was just spent on t2 labs
+-- ... give bombers a ramping function of the metal that would go to eco"): CORE_T1G's raiding opener (Incisors -> Brutes), then -- on game
+-- state, machine t1_air -- the army share eases up and the extra goes to T1 bombers (Whirlwinds; stance t1ga_ramp, plan.bomber_ramp) from
+-- the spine's T1 air plants; Shurikens answer raids.  The bombers bank landed behind the base at most 75 s and go at once when scouted; every
+-- fighter escorts.  The spine grows round the base.  (v1, the T2 swap: machines/t1_air_t2.lua, stances t1ga_prep / air / air_hold.)
+-- Notes: knowledge/bots/core_t1g_air_2026-11-26.md.  Changes from CORE_T1G are marked "T1GA".
 -- CORE_T1G (2026-11-23): CORE_v4's economy with a T1-ONLY army run by the goal system (user: "try and beat the saved version of CORE that was
 -- played in those games with just gators brutes fighters, shurikens, and pounders ... the biggest thing will be implementing the goal system well").
 -- Opponent: candidates/CORE_1121.  Combat units: Incisor, Brute, Pounder, Valiant, Shuriken, Whirlwind (lab_rules UNIT_ALLOW); the eco may go T2.
@@ -30,7 +35,7 @@ LAB.Install(widget, WG, {
     -- (corfav) are the ground scouts.
     -- (2026-11-24: armflash = the Blitz the Cortex vehicle plant builds with tweakdefs/corvp_blitz.lua; it is the cheap / floor unit too)
     VCHEAP_UNIT = "corgator",   -- (Incisors again 2026-11-24 later; "armflash" with the Blitz tweakdef)
-    UNIT_ALLOW = { armflash = true, corgator = true, corraid = true, corlevlr = true, corveng = true, corbw = true, corshad = true, corfav = true, corcrwh = true, cordecom = true, correap = true },   -- v5: + the Tiger (COMPLEMENT)   -- v5: + the sink's Dragons and decoy commanders   -- (no corthud: user 2026-11-25 "Pounders are just better than thugs ... don't add thugs"; the stances keep a Thug share only so the spine plans a bot lab, which then makes rez bots)
+    UNIT_ALLOW = { corhurc = true, corvamp = true, corape = true, corawac = true,   --[[ T1GA: the T2 air step ]] corcrash = true, cormist = true, corcrwh = true,   --[[ T1GA: Trashers / Slashers (the AA rush), Dragons (the sink) ]] armflash = true, corgator = true, corraid = true, corlevlr = true, corveng = true, corbw = true, corshad = true, corfav = true },   -- (no corthud: user 2026-11-25 "Pounders are just better than thugs ... don't add thugs"; the stances keep a Thug share only so the spine plans a bot lab, which then makes rez bots)
     -- PUSH (user 2026-11-25: "a pounder attack ... added in slowly so the fast units can keep raiding ... as the spine gets closer to the enemy try and force
     -- a pounder wall"): Pounders / Thugs at 6% of the army value, up to 25% as the spine's front lab nears the enemy (heavy_push.lua runs them)
     PUSH = { UNITS = { "corlevlr" }, SHARE_MIN = 0.06, SHARE_MAX = 0.25, FAR = 0.75, NEAR = 0.4, FROM = 6 * 60 * 30, NEAR_K = 0.5 },   -- (NEAR_K: the labs nearest the front build them first)
@@ -56,10 +61,9 @@ LAB.Install(widget, WG, {
     -- user 2026-11-08: air on demand.  A T1 air lab joins the spine (after the first two vehicle plants) once the fighter / Shuriken floor has been short for 20 s;
     -- Shurikens / Wasps also answer covered ground threats (cover_defence pushes them out, which is not a raid), as DEFENCE_BOT did
     SPINE_AIR_LAB = true, COVER_AIR_RAID = true,
-    -- v5 COMPLEMENT (user 2026-11-25: "work in tigers without losing too much tempo ... the lab and nanos are the cost ... a complement to the t1
-    -- units, not a full swap"): once the T2 vehicle plant + 8 nanos cost at most 30 s of metal income, Tigers at 10% of the army value (12 at most)
-    COMPLEMENT = { UNIT = "correap", LAB = "coravp", NANOS = 8, PAY_S = 30, SHARE = 0.10, MAX = 12, FROM = 6 * 60 * 30 },
-    SINK = true,     -- v5: the sink is back on.  T1G: no Dragon sink.  CORE_v4: true     -- sink labs make only the sink unit (a Dragon); the macro controller's SINK / SINK_UNIT must match
+    BLOCK_AIR_STANCE = true,   -- T1GA: in t1ga_t2air (plan.air_allin) the nano columns' T2 air labs build the stance's air
+    RAMP_AIR_LABS = true,      -- T1GA v2: under the bomber ramp the raid / defence / floor wants leave the T1 air plants to the stance (game 4: 11 Whirlwinds at 16:00)
+    SINK = true,     -- T1GA: the sink labs make Dragons (the macro's SINK).  T1G: no Dragon sink.  CORE_v4: true     -- sink labs make only the sink unit (a Dragon); the macro controller's SINK / SINK_UNIT must match
     DECOY_FROM_SPINE = false,  -- user 2026-11-04: decoys come only from the sink's own decoy labs (metal_sink SINK_DECOY_LABS, lab_rules "decoy-lab")
     AIR_AA_GATE = { MIN = 2000, RATIO = 1.0, STATIC_W = 0.25 },   -- user 2026-10-29 (BM_akumar6 game: 24% of metal into Shurikens / Wasps that died to flak + Hawks): none while the enemy AA is large
 })

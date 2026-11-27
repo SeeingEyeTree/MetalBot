@@ -6,6 +6,12 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 
 ## Main bot and test settings
 
+**2026-11-26: `candidates/CORE_v5` is the main bot** (user: "This can be promoted as CORE v5 it is pretty good"). It is CORE_T1G_AIR: CORE_T1G's
+raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; `knowledge/bots/core_t1g_air_2026-11-26.md`).
+- It won 7 games in a row: vs CORE_T1G, vs CORE_T1G_CLOAK, and vs the previous CORE_v5 (now frozen as `candidates/CORE_v5_1125`).
+- `deploy.ps1` and `eco_sim.py` default to it; `CORE_v5_HUMAN` is regenerated from it.
+- The entries below for CORE_v4 / CORE_T1G are history.
+
 **2026-10-31: `candidates/CORE_v4` is the main bot and beats CORE_ROWS_ECO** (2 of 2 at default spawns, 4 of 4 at close spawns; commits 7ddbf57, 7f31a42). It is CORE_ROWS_ECO's ARMY (machine `rows_eco_legacy`, `legacy/` stances, ROWS's unit settings; no support elements, no spam lab) on CORE_v4's economy (nano-column block), plus: **cover defence** (`bar_framework/cover_defence.lua`, raid_response `COVER`: every enemy ground group on our side, radar dots included, gets defenders worth 1.2x it on a line in front of the eco it can reach, pushed out / cutting it off / chasing it; **MOVE orders only** -- FIGHT and ATTACK let raiders walk past; no raid launches while a threat is uncovered), the **radar ring** (`line_transition/radar_ring.lua`, `RADAR_RING`: 2 bot cons at ~5:50 build 6 radar towers round the base) and the **scout wing** (`scout_wing.lua`; ground posts past radar cover). Measure eco loss as FINISHED buildings lost (state_dump snapshot diffs; the tracker's `lost_*eco*` was fixed 2026-10-31); `[IDLE]` is not "standing still". Notes: `knowledge/bots/cover_defence_2026-10-31.md`, `knowledge/bots/scout_wing_2026-10-30.md`.
 
 **2026-10-31 (air, same day): CORE_v4 answers enemy air.** `click_army` `AIR_PRESSURE` (`mb.raidAir`, signal `raid_air`) = enemy air-to-ground units (`EI.AirGroundNear`) near a raid group; while it is on, the `aa` support element (unit_controller `SUPPORT`, `when_air`) builds 12 Lashers / 6 flak trucks per raid group, the next raid group waits for half of them (`launchGate`, 150 s at most), `AIR_PRESSURE_FIGHTERS` and `NC_T2_LAB_AIR_EXTRA` add fighters and T2 air labs. The labs are forced to build what a held group waits on (`support-rush`, `mb.supportHold`; the stall fixes are not yet seen in a real game). Fighters wait forward (`FIGHTER_IDLE_FRAC` 0.5, `FIGHTER_POST_BACK` 1500, `FIGHTER_RESPOND`). A nano-col lab block now holds TWO T2 air labs (`NC_T2_LABS_MAX` counts labs, `NC_T2_LAB_FLOAT_S`). Notes: `knowledge/bots/air_support_2026-10-31.md`.
@@ -181,6 +187,19 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 - **Notes:** `knowledge/tracking_log.md` #7, KPF 20; the plan (world model, scheduler) is in the user's plans folder (`the-unit-controller-is-jiggly-rossum.md`).
 
 **2026-11-25: human takeover for any bot.** `python candidates/derive_human.py <bot folder> [--name N]` makes `<bot>_HUMAN` (three controllers wrapped with `bar_framework/human_takeover.lua`; refuses monolithic controllers such as DEFENCE_BOT's). In game: ordering a unit takes it, `/mine` `/mineall` take, `/bot` `/botall` give back, `/htauto on|off`, `/htstatus`; `human_panel.lua` (deployed) has the buttons and rings your units. A hand-over makes army_broker forget the unit's duty so a unit handed back is ordered afresh. Formation-drag orders (Lua) bypass auto-take: take first. `/mine` and TAKE SELECTED take any mobile unit (cons, rez bots too; con_broker lets go of a taken con), `/minecons` takes every con and rez bot; auto-take and `/mineall` stay army-only. **Always mine:** `/always` (selected types), `/always tiger`, `/always off tiger`, `/always clear`, `/always list`; or `derive_human.py --always tiger,corkarg` -- a flagged type is yours from the moment it is built. Not yet tried in a real game.
+
+**2026-11-26: CORE_T1G_AIR, promoted to CORE_v5 -- raid opener, T1 bomber timing attack, eco burst, T2 air (won games 10-16).**
+- **The bot:** now `candidates/CORE_v5` (built as `candidates/CORE_T1G_AIR`), machine `t1_air` v3, stances `t1ga_*`. Every step fires on game state:
+  - Incisors -> Brutes;
+  - a ramp moves the eco's share into Whirlwinds -- fighters first, until the air is open;
+  - the first big wave ends -> eco burst: the T1 air plants are eaten;
+  - caught up -> T2 air: Hailstorms / Wasps / Nighthawks from reserved nano-col lab spots.
+- **Bombing:** the bank lands behind the base for at most 75 s; it goes at once when scouted; every fighter escorts; no turning back.
+  Energy targets are weighted x3, and bombers drop on ground clumps on the way. Each wave logs a `wave N result` row.
+- **Lab reclaim:** labs the plan drops are eaten in 3-6 s by the nanos (`FAST_CLEAR`); tracking_log #8 measures it as surplus lab-seconds.
+- **Test opponent:** `candidates/CORE_T1G_CLOAK` (commander always cloaked).
+- **New KPFs:** 50 (the nano block's builders are the raid-answering air plants: the main source of game-to-game spread) and 51 (the spine).
+- **Notes:** `knowledge/bots/core_t1g_air_2026-11-26.md`. The SEAD arena test it grew from: `knowledge/combat/sead_2026-11-26.md`.
 
 **2026-11-24/25: tempo measures (report only; no bot change).**
 - **Card and bank:** `tempo.py` (printed by `match_summary.py`). Compare games side by side with

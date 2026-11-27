@@ -203,3 +203,43 @@ Keep it light: a measure that does not separate before from after on real runs i
   - Before: 55.9 s; minute 15 at 6.4 ms per frame (11.0 in the first profile, before the earlier speed pass).
   - After stage 1, with identical orders: 32.3 s; minute 15 at 3.5 ms per frame.
   - Team log: 8.6 → 2.0 MB (log channels, `log_volume.py`).
+
+## 8. Strategy switches lag: labs the plan dropped kept standing (2026-11-26, CORE_T1G_AIR)
+- **Problem.** The user, watching CORE_T1G_AIR: "As soon as an air lab is not needed it should be eaten.  Every second it is a lab you are
+  'losing' 30 m/s ... If you stall on m eat a lab ... you want the lag time between what you were doing and what you are doing now to be as low
+  as possible."  After the bomber ramp ended, the T1 air plants stood on.  Surplus labs (more of a type than the plan needs) stood while metal
+  stalled.
+- **Root cause.** `slot_spine` reclaimed a lab the plan no longer has only with `RECLAIM_UNNEEDED` (off in the CORE line), after
+  `RECLAIM_DELAY` (900 frames = 30 s), and only through a placer session that waits for a free spine con in range, inside the `MAX_JOBS` (3)
+  build-or-clear slots.  Surplus labs of a type the plan still has (fewer wanted than stand) were never cleared.  The spine's nanos, all in reach
+  of the lab, were never used for it.
+- **Why nothing flagged it.** No measure looked at labs standing that the plan did not want.  The tracker's `lab_util` / `fac_idle` mix it
+  in with labs short of orders, and the spend ledger counts a lab's metal only when it is built, never the metal sitting in an unneeded one.
+- **Fix** (`bar_framework/slot_spine.lua`, on in CORE_T1G_AIR):
+  - `FAST_CLEAR`: every spine nano in reach reclaims the lab at once (nano_broker, ahead of the spine's guards), and clears are not
+    queued behind builds;
+  - `RECLAIM_DELAY 0` with `RECLAIM_UNNEEDED`;
+  - `RECLAIM_ON_STALL`: while metal stalls (bank < 3% of storage, pull >= income) surplus labs are eaten too.
+- **Measure (where it lives).** `slot_spine` `[SLOT]` rows (always on):
+  - **surplus lab-seconds**: labs standing that the plan does not need (surplus or being cleared) x seconds. Logged once a minute as
+    "surplus labs: N standing now, X lab-seconds so far; reclaimed K (mean lag L s, worst W s)";
+  - one row per reclaimed lab: "reclaimed N s after it became surplus (clear took M s)".
+  Read them with `grep "surplus labs:"` on the team log.
+- **Before -> after** (eco_sim, CORE_T1G_AIR, seeds 1-3, 20 min; before = `FAST_CLEAR` / `RECLAIM_ON_STALL` off, `RECLAIM_DELAY` 900):
+  - surplus lab-seconds 962 / 0 / 2049 -> 243 / 0 / 340;
+  - reclaimed 0 / 0 / 0 -> 29 / 0 / 88, mean lag 3-4 s (worst 20 s);
+  - median income 16:00 691 -> 730, 18:00 935 -> 1012, 20:00 1131 -> 1397.
+  - Real game 12 vs CORE_T1G_CLOAK (before the lag row was fixed): clears took 2-3 s (slot 6 "clearing" 10:03 -> "free" 10:05, 18 nanos).
+- **Caveat / next.** The stall rule churns.  All 88 of seed 3's clears were stall eats and lab spend rose (16-18 min 28 -> 103 m/s): labs eaten
+  on a stall were re-wanted soon after.  **Fixed the same day:** while metal stalls no new lab is planned, and no lab of a type eaten on a stall
+  is planned again for `EAT_HOLD_S` (60 s).  Seeds 1-3 again:
+  - reclaims 29 / 0 / 88 -> 9 / 3 / 11, surplus lab-seconds 243 / 0 / 340 -> 50 / 30 / 154, mean lag 3-5 s;
+  - median lab spend 16:00 73 -> 5, 20:00 89 -> 15 m/s;
+  - income 12:00 401 -> 472, 18:00 1012 -> 1091, 20:00 1397 -> 1360.
+- **Real games, same day.**
+  - Game 13 (vs CORE_T1G_CLOAK): 11 labs stood surplus for up to 347 s after the burst (3092 lab-seconds). Clearing still needed a spine con in
+    range, and the plan still wanted 1-2 of the type, so they were "surplus", not "unneeded".
+  - Game 14 (vs CORE_T1G): mean lag 78 s (1905 lab-seconds).
+  - Fixed: nanos in reach suffice; a clear whose lab is gone ends; with `FAST_CLEAR` any lab over the plan's count goes; `EAT_HOLD_S` applies
+    to every eat.
+  - eco_sim seeds 1-3: 46 / 21 / 30 lab-seconds, every reclaim within 9 s; income 20:00 1360 -> 1271 (inside the seed spread).
