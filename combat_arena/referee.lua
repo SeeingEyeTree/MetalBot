@@ -106,6 +106,8 @@ end
 
 -- ---- unit stats -----------------------------------------------------------------------------------------------------
 local VTOL_ARMOR = Game and Game.armorTypes and (Game.armorTypes.vtol or Game.armorTypes.VTOL)
+local MEQ_E = (ARENA.meq and ARENA.meq.energy_per_metal) or 70      -- metal equivalent (meq.py): energy per metal, build time per metal
+local MEQ_BT = (ARENA.meq and ARENA.meq.bt_per_metal) or 1e18
 local info = {}            -- [defID] = stats
 local said = {}
 
@@ -114,7 +116,7 @@ local function Info(defID)
     if s then return s end
     local d = UnitDefs[defID]
     if not d then return nil end
-    s = { name = d.name, cost = (d.metalCost or 0) + (d.energyCost or 0) / 70, hp = d.health or 0,
+    s = { name = d.name, cost = (d.metalCost or 0) + (d.energyCost or 0) / MEQ_E + (d.buildTime or 0) / MEQ_BT, cost70 = (d.metalCost or 0) + (d.energyCost or 0) / 70, hp = d.health or 0,
           speed = d.speed or 0, air = d.canFly and true or false, static = not (d.canMove and (d.speed or 0) > 0),
           range = 0, range_g = 0, range_a = 0, dps_g = 0, dps_a = 0, para = 0, aoe = 0, vel = 0, acc = 0,
           turn = d.turnRate or 0, mass = d.mass or 0, radius = d.radius or 0, sight = d.sightDistance or d.losRadius or 0,
@@ -158,7 +160,7 @@ local function Announce(defID)
     local s = Info(defID)
     if s and not said[s.name] then
         said[s.name] = true
-        Spring.Echo("[ARD] " .. J({ name = s.name, cost = s.cost, hp = s.hp, speed = s.speed, air = s.air, range = s.range,
+        Spring.Echo("[ARD] " .. J({ name = s.name, cost = s.cost70, meq = s.cost, hp = s.hp, speed = s.speed, air = s.air, range = s.range,
             range_g = s.range_g, range_a = s.range_a, dps_g = s.dps_g, dps_a = s.dps_a, para = s.para, aoe = s.aoe,
             vel = s.vel, acc = s.acc, turn = s.turn, mass = s.mass, radius = s.radius, sight = s.sight, wtype = s.wtype,
             static = s.static }))
@@ -238,8 +240,9 @@ local function Give(name, n, team, x, z)
 end
 
 -- structures one at a time on a grid (a /give of N buildings stacks them)
-local function GiveGrid(comp, team, x, z, dirx, spacing)
-    local k, cols = 0, 8
+local function GiveGrid(comp, team, x, z, dirx, spacing, cols)
+    local k = 0
+    cols = cols or 8
     local names = {}
     for name in pairs(comp) do names[#names + 1] = name end
     table.sort(names)
@@ -294,6 +297,13 @@ local function Spawn(c, sc)
     local sep = min(3600, max(SideRange(ca), SideRange(cb), SideRange(sa), SideRange(sb)) + 600)
     local dir = sc.west and 1 or -1          -- a's side is west (x smaller) when dir = 1
     local ax, bx = c.cx - dir * sep / 2, c.cx + dir * sep / 2
+    if sc.kind == "sead" then
+        -- the flak block (rows along x, away from the air) round the cell centre; the air starts sc.air_dist out
+        local sp, rows = sc.b.spacing or 200, sc.b.rows or 4
+        bx = c.cx - dir * (rows - 1) * sp / 2
+        ax = c.cx - dir * (sc.air_dist or 3200)
+        GiveGrid(sb, 1, bx, c.cz, dir, sp, sc.b.cols or 5)
+    end
     if sc.kind == "eco" or sc.kind == "static" then
         -- the defender (b) holds the middle; its eco sits behind its statics
         bx = c.cx + dir * 400
@@ -455,7 +465,7 @@ local function EnemyList(team, x, z, r)
                 local ex, _, ez = Spring.GetUnitPosition(uid)
                 local vx, _, vz = Spring.GetUnitVelocity(uid)
                 out[#out + 1] = { uid = uid, x = ex, z = ez, range = s.range_g > 0 and s.range_g or s.range, value = s.cost,
-                                  mobile = not s.static, vx = (vx or 0) * 30, vz = (vz or 0) * 30, s = s }
+                                  mobile = not s.static, vx = (vx or 0) * 30, vz = (vz or 0) * 30, speed = s.speed, s = s }
             end
         end
     end
@@ -474,6 +484,8 @@ local function HostFor(team)
             return Clamp(c, x, z)
         end,
         Range = function(def) local s = Info(def); return s and (s.range_g > 0 and s.range_g or s.range) or 0 end,
+        Speed = function(def) local s = Info(def); return s and s.speed or 0 end,
+        Value = function(def) local s = Info(def); return s and s.cost or 0 end,
     }
     hosts[team] = { host = h, ctx = ctx }
     return hosts[team]
@@ -487,8 +499,12 @@ local function AssignBehaviours(c)
             local s = r.s
             if not s.static and not s.air and s.armed and s.dps_g > 0 then
                 local beh = (s.name == "cordemon") and "demon_press" or "range_kite"
-                H.host:Assign(r.uid, beh)
-                r.beh = beh
+                local ctl = c.sc.ctl and c.sc.ctl[side]       -- scenario ctl = {a = "group_kite" | {name=, cfg=}, b = "fight"}; "fight" = no behaviour
+                if ctl then beh = type(ctl) == "table" and ctl.name or ctl end
+                if beh ~= "fight" then
+                    H.host:Assign(r.uid, beh, type(ctl) == "table" and ctl.cfg and { [beh] = ctl.cfg } or nil)
+                    r.beh = beh
+                end
             end
         end
     end
@@ -698,11 +714,14 @@ local function Level2(c, f, aliveA, aliveB, hostTick)
 end
 
 -- ---- the cell state machine ----------------------------------------------------------------------------------------------
+local SEAD --[[__SEAD__]]
+
 local function EndFight(c, f, reason)
     local row = { id = c.sc.id, kind = c.sc.kind, level = c.sc.level, cell = c.i, west = c.sc.west,
-                  secs = (f - c.t0) / 30, reason = reason, a = SideSummary(c, "a"), b = SideSummary(c, "b") }
+                  secs = (f - c.t0) / 30, f0 = c.t0, f1 = f, cx = c.cx, cz = c.cz, reason = reason, a = SideSummary(c, "a"), b = SideSummary(c, "b") }
     row.a.dmg_dealt, row.b.dmg_dealt = row.b.dmg_taken, row.a.dmg_taken
-    for _, k in ipairs({ "set", "tool_a", "tool_b", "ref", "claim" }) do row[k] = c.sc[k] end
+    for _, k in ipairs({ "set", "tool_a", "tool_b", "ref", "claim", "variant", "mult", "flak", "rep" }) do row[k] = c.sc[k] end
+    if c.sead then row.sead = SEAD.Row(c, f); SEAD.Stop(c) end
     if c.claimed then
         for _, side in ipairs({ "a", "b" }) do
             local bc = {}
@@ -743,12 +762,18 @@ local function StepFight(c, f)
         elseif #aliveB == 0 then reason = "b_dead"
         elseif c.sc.kind == "eco" and not ecoLeft and not armedB then reason = "b_dead"
         elseif not AnyHurts(aliveA, aliveB) and not AnyHurts(aliveB, aliveA) then reason = "stalemate"
-        elseif f - c.t0 >= (c.sc.fight_s or ARENA.fight_s) * 30 then reason = "timeout" end
+        elseif f - c.t0 >= (c.sc.fight_s or ARENA.fight_s) * 30 then reason = "timeout"
+        elseif c.sead then reason = SEAD.Done(c, f) end
         if reason then EndFight(c, f, reason); return end
-        Leash(c, aliveA, f)
-        Leash(c, aliveB, f)
+        if c.sc.kind ~= "sead" then
+            Leash(c, aliveA, f)
+            Leash(c, aliveB, f)
+        end
     end
-    if lvl == 1 then
+    if c.sead then SEAD.Step(c, f) end
+    if c.sead and c.sead.active then
+        -- side a is the SEAD controller's; side b is static
+    elseif lvl == 1 then
         if (f - c.t0) % ORDER_EVERY == 0 then Level1(c, f, aliveA, aliveB) end
     else
         Level2(c, f, aliveA, aliveB, (f - c.t0) % HOST_EVERY == 0)
@@ -758,7 +783,16 @@ end
 local function StepClear(c, f)
     local dt = f - c.t0
     if dt == 1 then
-        RemoveUnits(UnitsIn(c))
+        local list = UnitsIn(c)
+        -- and this fight's units that left the cell (aircraft)
+        local seen = {}
+        for _, uid in ipairs(list) do seen[uid] = true end
+        for _, side in ipairs({ "a", "b" }) do
+            for _, r in ipairs((c.units or {})[side] or {}) do
+                if not seen[r.uid] and Spring.GetUnitDefID(r.uid) and not Spring.GetUnitIsDead(r.uid) then list[#list + 1] = r.uid end
+            end
+        end
+        RemoveUnits(list)
         return
     end
     if dt < 20 or dt % 30 ~= 0 then return end
@@ -863,8 +897,9 @@ function widget:GameFrame(f)
                 if (c.sc.level or 1) == 2 then AssignBehaviours(c) end
                 if (c.sc.level or 1) == 3 then AssignTool(c) end
                 c.state, c.t0 = "fight", f
+                if SEAD and c.sc.kind == "sead" then SEAD.Start(c, f) end
                 local aliveA, aliveB = Alive(c, "a"), Alive(c, "b")
-                if (c.sc.level or 1) == 1 then Level1(c, f, aliveA, aliveB) end
+                if (c.sc.level or 1) == 1 and not (c.sead and c.sead.active) then Level1(c, f, aliveA, aliveB) end
             end
         elseif c.state == "fight" then StepFight(c, f)
         elseif c.state == "clear" then StepClear(c, f) end
@@ -888,13 +923,15 @@ function widget:GameFrame(f)
 end
 
 function widget:UnitDestroyed(uid, defID, team)
+    if SEAD then SEAD.Destroyed(uid) end
     if power[uid] then
         power[uid] = nil
         Say("POWER LOST: %s of team %d", (UnitDefs[defID] or {}).name or "?", team)
     end
 end
 
-function widget:UnitDamaged(uid, defID, team, damage, paralyzer)
+function widget:UnitDamaged(uid, defID, team, damage, paralyzer, weaponDefID, projectileID, attackerID, attackerDefID)
+    if SEAD then SEAD.Damaged(uid, defID, team, damage, paralyzer, weaponDefID, projectileID, attackerID, attackerDefID) end
     if paralyzer or not unitSide[uid] then return end
     local s = Info(defID)
     local cur = unitDmg[uid] or 0

@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import meq as meq_mod         # noqa: E402
 import bot_testing as bt      # noqa: E402
 import single_client as sc    # noqa: E402
 
@@ -44,6 +45,7 @@ MAP_SIZE = 12288       # Full Metal Plate
 
 BOT = ROOT / "combat_arena" / "bot"
 REFEREE = ROOT / "combat_arena" / "referee.lua"
+SEAD_LUA = ROOT / "combat_arena" / "sead.lua"
 OUT_DIR = ROOT / "knowledge" / "combat"
 RESULTS = OUT_DIR / "arena_results.jsonl"
 
@@ -79,26 +81,31 @@ def gap_centre(cell=CELL, gap=GAP, size=MAP_SIZE):
 
 
 _COST = None
+MEQ = meq_mod.Meq()      # the metal equivalent every budget / cost uses (--meq, --mex-rate, --wind-rate, --nano-bp, ...)
+
+
+def set_meq(m):
+    global MEQ, _COST
+    MEQ, _COST = m, None
 
 
 def cost(name):
-    """metal + energy / 70 from the engine-dumped defs (ecosim/unitdefs.lua), else knowledge/unit_catalog.json; 1e9 = no such
-    unit in this game version (the referee logs the engine's own value in [ARD])."""
+    """Metal equivalent (meq.py) from the engine-dumped defs (ecosim/unitdefs.lua); 1e9 = no such unit in this game version (the
+    referee logs the engine's own value in [ARD])."""
     global _COST
     if _COST is None:
         _COST = {}
-        cat = json.loads((ROOT / "knowledge" / "unit_catalog.json").read_text(encoding="utf-8"))
         defs = (ROOT / "ecosim" / "unitdefs.lua").read_text(encoding="utf-8", errors="replace")
-        have = set()
         for line in defs.splitlines():
             n = re.search(r'[{,]name="([^"]+)"', line)
             m, e = re.search(r'[{,]metalCost=([\d.]+)', line), re.search(r'[{,]energyCost=([\d.]+)', line)
+            bt = re.search(r'[{,]buildTime=([\d.]+)', line)
             if n and m and e:
-                _COST[n.group(1)] = float(m.group(1)) + float(e.group(1)) / 70
-                have.add(n.group(1))
+                _COST[n.group(1)] = MEQ.value(float(m.group(1)), float(e.group(1)), float(bt.group(1)) if bt else 0.0)
+        cat = json.loads((ROOT / "knowledge" / "unit_catalog.json").read_text(encoding="utf-8"))
         for u in cat:
-            if u["name"] not in _COST and not u["name"].startswith("cor"):   # Cortex defs are all in unitdefs.lua
-                _COST[u["name"]] = u["metal"] + u["energy"] / 70
+            if u["name"] not in _COST and not u["name"].startswith("cor"):
+                _COST[u["name"]] = MEQ.value(u["metal"], u["energy"], u.get("buildtime", 0))
     return _COST.get(name, 1e9)
 
 
@@ -118,6 +125,32 @@ def pick(rng, pool, k, share):
     """k distinct names from pool that each cost at most `share` (fewer if not enough do)."""
     ok = [u for u in pool if cost(u) <= share]
     return rng.sample(ok, min(k, len(ok)))
+
+
+CTL_VARIANTS = [("fight", None), ("range_kite", None), ("group_kite", None)]   # --ctl-a: name or name:key=val,key=val
+CTL_VS = ["corgator", "corraid", "corpyro", "corsala", "correap"]                # --vs
+CTL_REPEAT = 1
+
+# --set sead (combat_arena/sead.lua; knowledge/combat/sead_2026-11-26.md): a block of SEAD_ROWS x SEAD_COLS flak vs Arm T2 air
+# (80% Stilettos / 20% Blizzards by value + 2 T2 air scouts) worth `mult` x the block; control "sead" (the controller) or "fight" (Level 1).
+SEAD_FLAK = ["corflak", "armflak"]
+SEAD_MULTS = [1, 1.5, 2, 3, 5]      # default --budgets for --set sead: multiples of the flak block's meq
+SEAD_CTL = ["sead", "fight"]
+SEAD_ROWS, SEAD_COLS, SEAD_SPACING = 4, 5, 200
+SEAD_STIL, SEAD_BLIZ, SEAD_SCOUT = "armstil", "armpnix", "armawac"   # armawac: T2 radar plane (user 2026-11-26)
+SEAD_STIL_SHARE = 0.8
+SEAD_REPEAT = 2
+SEAD_FIGHT_S = 600
+SEAD_CELL = 10000                    # one cell: the bombers' passes and turns need room
+SEAD_RESULTS = ROOT / "knowledge" / "combat" / "sead_results.jsonl"
+
+
+def sead_side(flak, mult):
+    block = SEAD_ROWS * SEAD_COLS * cost(flak)
+    b = mult * block
+    n_s = max(1, round(SEAD_STIL_SHARE * b / cost(SEAD_STIL)))
+    n_b = max(1, round((1 - SEAD_STIL_SHARE) * b / cost(SEAD_BLIZ)))
+    return {"units": {SEAD_STIL: n_s, SEAD_BLIZ: n_b, SEAD_SCOUT: 2}}, block
 
 
 # ---- scenarios ---------------------------------------------------------------------------------------------------
@@ -177,6 +210,19 @@ def scenarios(kind, budgets, levels, seed=1, sample=None, units=None):
             dfn = {"budget": 0, "of": [], "statics": {"budget": sb, "of": pick(rng, STATICS, k, sb / k)}}
             for lv in levels:
                 add({"kind": "static", "a": att, "b": dfn, "fight_s": FIGHT_S * 1.5}, lv)
+    if kind == "ctl":
+        # control tests: side a = the first unit of --units under each control variant (CTL_VARIANTS), side b = every --vs unit at plain FIGHT (+ focus fire)
+        for (name, cfg), vs, bud, rep in itertools.product(CTL_VARIANTS, CTL_VS, budgets, range(CTL_REPEAT)):
+            ctl = {"a": ({"name": name, "cfg": cfg} if cfg else name), "b": "fight"}
+            add({"kind": "duel", "a": {"budget": bud, "of": [pool[0]]}, "b": {"budget": bud, "of": [vs]}, "ctl": ctl,
+                 "variant": name + (json.dumps(cfg, sort_keys=True) if cfg else "")}, 2)
+    if kind == "sead":
+        for flak, mult, ctl, rep in itertools.product(SEAD_FLAK, budgets, SEAD_CTL, range(SEAD_REPEAT)):
+            att, block = sead_side(flak, mult)
+            dfn = {"budget": 0, "of": [], "statics": {"units": {flak: SEAD_ROWS * SEAD_COLS}},
+                   "rows": SEAD_ROWS, "cols": SEAD_COLS, "spacing": SEAD_SPACING}
+            add({"kind": "sead", "a": att, "b": dfn, "ctl": {"a": ctl, "b": "fight"}, "flak": flak, "mult": mult,
+                 "block_meq": round(block), "rep": rep, "fight_s": SEAD_FIGHT_S, "air_dist": 3200}, 1)
     if kind in ("tools", "counters"):
         out += tool_scenarios(kind, budgets, levels, sample=sample, rng=rng)
     for i, s in enumerate(out):
@@ -319,12 +365,17 @@ def referee_source(scen, cell, gap, fight_s, max_units):
     src = REFEREE.read_text(encoding="utf-8")
     cfg = {"cells": [list(c) for c in cells(cell, gap)], "fight_s": fight_s, "max_units": max_units,
            "power": list(gap_centre(cell, gap)),
+           "meq": {"energy_per_metal": MEQ.energy_per_metal, "bt_per_metal": MEQ.bt_per_metal},
            "scenarios": scen}
+    src = src.replace("local SEAD --[[__SEAD__]]", "local SEAD = (function()\n" + SEAD_LUA.read_text(encoding="utf-8") + "\nend)()")
     return src.replace("--[[__ARENA_CONFIG__]]", "local ARENA = " + lua(cfg))
 
 
 # ---- running -----------------------------------------------------------------------------------------------------
 _setup_lock = threading.Lock()
+
+
+REPLAY = False   # --replay: save the engine .sdfz (every cell in one demo; rows carry f0 / f1 / cx / cz to find a fight)
 
 
 def run_arena(referee_src, duration, max_speed=100, verbose=True, write_dirs=None):
@@ -351,7 +402,7 @@ def run_arena(referee_src, duration, max_speed=100, verbose=True, write_dirs=Non
         try:
             # run_match_single calls setup early, then runs the engine; release the patch once the files exist
             t = threading.Thread(target=lambda: holder.setdefault(
-                "res", sc.run_match_single(BOT, BOT, duration=duration, map_name=bt.MAP_NAME, save_replay=False,
+                "res", sc.run_match_single(BOT, BOT, duration=duration, map_name=bt.MAP_NAME, save_replay=REPLAY,
                                            verbose=verbose, end_frame=10 ** 8, eco_weight=60,
                                            max_speed=max_speed, target_lag=60)))
             t.start()
@@ -393,16 +444,18 @@ def parse(text):
     return fights, stats, other
 
 
-def est_seconds(scen, fight_s):
+def est_seconds(scen, fight_s, n_cells=None):
     """Wall-clock backstop for a batch: each cell runs len/cells fights of up to fight_s + ~60 s clearing, at >= 2x."""
-    per_cell = len(scen) / max(1, len(cells())) + 1
+    fight_s = max([fight_s] + [s.get("fight_s", 0) for s in scen])
+    per_cell = len(scen) / max(1, n_cells or len(cells())) + 1
     return int(per_cell * (fight_s + 75) / 2 + 300)
 
 
 def main():
+    global SEAD_FIGHT_S, SEAD_FLAK, SEAD_CTL, SEAD_REPEAT, SEAD_SPACING
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["run", "list", "spike"])
-    ap.add_argument("--set", default="smoke", help="smoke | duels | mixed | eco | static | all | tools | counters")
+    ap.add_argument("--set", default="smoke", help="smoke | duels | mixed | eco | static | all | tools | counters | ctl | sead")
     ap.add_argument("--budgets", default=None, help=f"default {BUDGETS} ({TOOL_BUDGETS} for tools / counters)")
     ap.add_argument("--levels", default=None, help=f"default {LEVELS} ({TOOL_LEVELS} for tools / counters: 3 = the tools' behaviours)")
     ap.add_argument("--repeat", type=int, default=1, help="tools / counters: run every scenario this many times (x 2 sides)")
@@ -410,13 +463,26 @@ def main():
     ap.add_argument("--units", default="", help="comma list of unit names or tiers (t1,t2,t3,air); default all")
     ap.add_argument("--sample", type=int, default=None, help="random subset size (duel pairs / mixed / eco / static)")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--cell", type=int, default=CELL)
+    ap.add_argument("--cell", type=int, default=None, help=f"default {CELL} ({SEAD_CELL} for sead)")
     ap.add_argument("--gap", type=int, default=GAP)
-    ap.add_argument("--fight-s", type=int, default=FIGHT_S)
+    ap.add_argument("--fight-s", type=int, default=None, help=f"default {FIGHT_S} ({SEAD_FIGHT_S} for sead)")
+    ap.add_argument("--flak", default=None, help=f"--set sead: comma list of flak (default {','.join(SEAD_FLAK)})")
+    ap.add_argument("--sead-ctl", default=None, help=f"--set sead: comma list of controls (default {','.join(SEAD_CTL)})")
+    ap.add_argument("--flak-spacing", type=int, default=SEAD_SPACING, help="--set sead: elmos between flak in the block")
     ap.add_argument("--max-units", type=int, default=MAX_UNITS)
     ap.add_argument("--batch", type=int, default=160, help="scenarios per engine game")
     ap.add_argument("--parallel", type=int, default=1, help="engine games at once (one core + ~4 GB each)")
     ap.add_argument("--max-speed", type=float, default=100)
+    ap.add_argument("--meq", choices=["model", "legacy"], default="model",
+                    help="model (default): metal equivalent from the map's mex / wind / nano rates (meq.py); legacy: metal + energy / 70")
+    ap.add_argument("--mex-rate", type=float, default=2.37, help="metal per second of a T1 mex on this map")
+    ap.add_argument("--wind-rate", type=float, default=25.0, help="energy per second of a wind turbine on this map")
+    ap.add_argument("--nano-bp", type=float, default=200.0, help="build power of a nano turret")
+    ap.add_argument("--energy-per-metal", type=float, default=None, help="override the solved energy price (energy per 1 metal)")
+    ap.add_argument("--bt-per-metal", type=float, default=None, help="override the solved build-time price (build time per 1 metal)")
+    ap.add_argument("--ctl-a", default=None, help="--set ctl: control variants for side a, ';'-separated, e.g. 'fight;range_kite;group_kite:odds=1.2'")
+    ap.add_argument("--vs", default=None, help="--set ctl: comma list of opponents")
+    ap.add_argument("--replay", action="store_true", help="save the .sdfz (use a small --batch; rows carry f0 / f1 / cx / cz)")
     ap.add_argument("--out", default=None, help=f"default {RESULTS} ({TOOL_RESULTS} for tools / counters)")
     ap.add_argument("--referee", default=None, help="spike: a referee .lua to run as is")
     a = ap.parse_args()
@@ -429,10 +495,34 @@ def main():
         return 0
 
     toolset = a.set in ("tools", "counters")
-    a.budgets = a.budgets or ",".join(map(str, TOOL_BUDGETS if toolset else BUDGETS))
+    sead = a.set == "sead"
+    a.budgets = a.budgets or ",".join(map(str, TOOL_BUDGETS if toolset else SEAD_MULTS if sead else BUDGETS))
     a.levels = a.levels or ",".join(map(str, TOOL_LEVELS if toolset else LEVELS))
-    a.out = a.out or str(TOOL_RESULTS if toolset else RESULTS)
-    global TOOL_REPEAT
+    a.out = a.out or str(TOOL_RESULTS if toolset else SEAD_RESULTS if sead else RESULTS)
+    a.cell = a.cell or (SEAD_CELL if sead else CELL)
+    if a.fight_s is None:
+        a.fight_s = FIGHT_S
+    elif sead:
+        SEAD_FIGHT_S = a.fight_s
+    if sead:
+        SEAD_FLAK = a.flak.split(",") if a.flak else SEAD_FLAK
+        SEAD_CTL = a.sead_ctl.split(",") if a.sead_ctl else SEAD_CTL
+        SEAD_REPEAT = a.repeat if "--repeat" in sys.argv else SEAD_REPEAT
+        SEAD_SPACING = a.flak_spacing
+    global TOOL_REPEAT, REPLAY
+    set_meq(meq_mod.Meq.from_args(a))
+    global CTL_VARIANTS, CTL_VS, CTL_REPEAT
+    CTL_REPEAT = max(1, a.repeat)
+    if a.vs:
+        CTL_VS = a.vs.split(",")
+    if a.ctl_a:
+        CTL_VARIANTS = []
+        for v in a.ctl_a.split(";"):
+            nm, _, kv = v.partition(":")
+            cfg = {k: float(x) for k, x in (p.split("=") for p in kv.split(",") if p)} if kv else None
+            CTL_VARIANTS.append((nm, cfg))
+    print(MEQ.describe())
+    REPLAY = a.replay
     TOOL_REPEAT = max(1, a.repeat)
     if a.tools:
         global TOOL_FILTER
@@ -456,10 +546,11 @@ def main():
     lock = threading.Lock()
     done = {"fights": 0, "dirty": 0}
     stats_all = {}
+    all_rows = []
 
     def work(bi, batch):
         src = referee_source(batch, a.cell, a.gap, a.fight_s, a.max_units)
-        text = run_arena(src, duration=est_seconds(batch, a.fight_s), max_speed=a.max_speed,
+        text = run_arena(src, duration=est_seconds(batch, a.fight_s, len(cells(a.cell, a.gap))), max_speed=a.max_speed,
                          verbose=(a.parallel == 1))
         fights, stats, other = parse(text)
         with lock:
@@ -467,7 +558,9 @@ def main():
             with open(out, "a", encoding="utf-8") as fh:
                 for f in fights:
                     f["batch_seed"] = a.seed
+                    f["meq"] = [round(MEQ.energy_per_metal, 2), round(MEQ.bt_per_metal, 2)]
                     fh.write(json.dumps(f) + "\n")
+                    all_rows.append(f)
             done["fights"] += sum(1 for f in fights if f.get("kind") != "dirty")
             done["dirty"] += sum(1 for f in fights if f.get("kind") == "dirty")
             print(f"batch {bi + 1}/{len(batches)}: {len(fights)} rows of {len(batch)} scenarios")
@@ -492,7 +585,35 @@ def main():
         old.update(stats_all)
         sp.write_text(json.dumps(old, indent=1, sort_keys=True))
     print(f"{done['fights']} fights written to {out} ({done['dirty']} dirty-cell rows)")
+    if sead:
+        sead_summary(all_rows)
     return 0
+
+
+def sead_summary(rows):
+    """One line per flak x mult x control: kill-all rate, time, air meq lost, flak killed, formation (hits per shot), stun cover."""
+    groups = {}
+    for r in rows:
+        sd = r.get("sead")
+        if r.get("kind") != "sead" or not sd:
+            continue
+        groups.setdefault((sd["flak"], r.get("mult"), sd["control"]), []).append(r)
+    print(f"{'flak':8} {'mult':>4} {'ctl':5} {'n':>2} {'killall':>7} {'t_all_s':>7} {'flak_k':>6} {'air_lost':>8} {'lost/blk':>8} "
+          f"{'hit/shot':>8} {'max':>3} {'stun%':>5} {'found':>5} reasons")
+    for (flak, mult, ctl), rs in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2])):
+        sds = [r["sead"] for r in rs]
+        n = len(rs)
+        ka = sum(1 for s in sds if s.get("all_dead"))
+        ts = [s["t_all_dead"] for s in sds if s.get("t_all_dead")]
+        hits = sum(int(k) * v for s in sds for k, v in (s.get("hits_per_shot") or {}).items())
+        shots = sum(v for s in sds for v in (s.get("hits_per_shot") or {}).values())
+        blk = (rs[0].get("b") or {}).get("static0") or 1
+        lost = sum(s["lost_meq_total"] for s in sds) / n
+        reasons = ",".join(sorted({r.get("reason", "?") for r in rs}))
+        print(f"{flak:8} {mult:>4} {ctl:5} {n:>2} {ka:>3}/{n:<3} {(sum(ts) / len(ts)) if ts else float('nan'):>7.0f} "
+              f"{sum(s['flak_killed'] for s in sds) / n:>6.1f} {lost:>8.0f} {lost / blk:>8.2f} "
+              f"{(hits / shots) if shots else 0:>8.2f} {max(s.get('max_hits', 0) for s in sds):>3} "
+              f"{100 * sum(s.get('stun_cover', 0) for s in sds) / n:>5.0f} {sum(s.get('found', 0) for s in sds) / n:>5.1f} {reasons}")
 
 
 if __name__ == "__main__":
