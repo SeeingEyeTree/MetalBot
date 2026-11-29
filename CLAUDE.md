@@ -230,6 +230,8 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 (user: "nothing should take more than 20 seconds to go up"): eco_sim `slow` per run, `compare` `slow_*` / `bt_*`, `report --slowest`;
 tracker `[TRK] build`; find_weakness `slow_builds` (tracking_log #12). Baselines: `ecosim/runs/p0_base_10` / `p0_base_20`.
 
+**2026-11-29: package A, the spine starts on time (CORE_NEEDS, branch `needs-spine`).** slot_spine `GRID.CHAIN` (block nanos nearest-first to the standing nanos, the block in reach opens, 2 flown in if none reach) + `GRID.FIRST_LABS` (the first 2 spine labs are vehicle labs, counted from the spine's own labs, nothing else first) + `EARLY_BLOCKS 1`; line_transition `VP2 = false` + `SPINE_AT_VP`; lab_rules `SPINE_CON_PRIO`. eco_sim: block 1 6:08 -> 4:53, spine labs 8:02 / 8:30 -> 5:51 / 6:36, spine builds over 20 s 45% -> 14%; spend -2% at 10:00, -7% at 15:00 (12 seeds: the army gets lab capacity sooner). Measure: `spine_start_report.py`. Notes: `knowledge/bots/spine_start_2026-11-29.md`, tracking_log #13.
+
 **2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
 of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
 and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,
