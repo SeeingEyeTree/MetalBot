@@ -230,6 +230,11 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 (user: "nothing should take more than 20 seconds to go up"): eco_sim `slow` per run, `compare` `slow_*` / `bt_*`, `report --slowest`;
 tracker `[TRK] build`; find_weakness `slow_builds` (tracking_log #12). Baselines: `ecosim/runs/p0_base_10` / `p0_base_20`.
 
+**2026-11-29: package D (opener), nothing adopted.** Cons back to back stay. The army baseline's 4-6 min SHORT (18 vs 40 m/s) is
+the first vehicle lab finishing at 4:54 with ~500 BP behind it. Every con gap / hold that clears it costs 13-24% of the metal spent by 10:00. The
+vehicle-lab opener (`line_com_vp` + `EARLY_SCOUTS`) lost the 8:00 window. New opt-in macro_runtime options: `CON_HOLD_VP`, `CON_GAP_SPAN`,
+`EARLY_SCOUTS`. Notes: `knowledge/sessions/opener_pacing_2026-11-29.md`.
+
 **2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
 of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
 and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,

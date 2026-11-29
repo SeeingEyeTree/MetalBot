@@ -64,6 +64,10 @@ MACRO.Install(widget, WG, {
     -- (Tried and worse in eco_sim: the 1-wind-lab starter line_com_w1 -7% at 4:00, lab first -13%; CMDR_ASSIST_LAB -3%; STARTER_LAB_HIGH no change.)
     CON_GAP     = setmetatable({}, { __index = function() return 0 end }), CON_INCOME = {}, CON_BANK_TRIGGER = 0, CON_FALLBACK_FRAMES = 0,
     LINE_WIND_RULE = "tandem",
+    -- needs-opener (2026-11-29, knowledge/sessions/opener_pacing_2026-11-29.md): kept back to back.  The army baseline's 4-6 min window is SHORT
+    -- (18 vs 40 m/s) because the first vehicle lab is late and has little build power behind it.  Every con gap / hold that clears the window
+    -- (CON_HOLD_VP, CON_GAP_SPAN, GOV_ROWS, LT VP_NANO_ASSIST) costs 13-24% of the metal spent by 10:00.  The vehicle-lab opener
+    -- (STARTER_BP "line_com_vp" + EARLY_SCOUTS 2 Rascals) was -3% / -6% at 4 / 6 min but lost the 8:00 window: off.
     -- was: CON_GAP     = ROW_GAP, CON_INCOME = ROW_INCOME, CON_BANK_TRIGGER = 150, CON_FALLBACK_FRAMES = 5 * 30,   -- eco_sim (ecosim/sweeps/rows1.json, 6 seeds): a bank gate (100-600) is slower than a con every 5 s: income at 10:00 288 / 283 / 220 / 181 vs 358
     -- ROWS: lines that scale with cons (user 2026-10-27); everything else is CORE (state machine, Dragon sink).
     -- (scouts, AA and the raid-response floors of the lab rules still make their few units)
