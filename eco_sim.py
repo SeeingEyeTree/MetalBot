@@ -250,7 +250,8 @@ def cmd_run(a):
     for tag, s in run_many(jobs, a.jobs):
         sums[tag] = s
         print(f"  {tag}: " + (s.get("crash") or "  ".join(f"{m}:{s.get(f'inc{m}', '-')}" for m in (8, 10, 12, 14, 16, 18, 20))
-                                 + f"  err {s.get('errors')}  herr {s.get('handler_errors', 0)}  wall {s.get('wall')}s"), flush=True)
+                                 + f"  err {s.get('errors')}  herr {s.get('handler_errors', 0)}  slow {s.get('slow20_n', '-')} ({s.get('slow20_6min', '-')} by 6:00)"
+                                 + f"  wall {s.get('wall')}s"), flush=True)
     print_group(a.tag, list(sums.values()))
     print(f"{len(jobs)} runs in {time.time() - t0:.0f}s wall")
 
@@ -382,12 +383,53 @@ def avg_income(tl, frame, window=900):
     return statistics.mean(r["mi"] for r in rows) if rows else None
 
 
+SLOW_BUILD_S = 20        # user 2026-11-29: "if it takes longer than 20 seconds for the building or unit to be built you are doing something wrong"
+
+
+def build_events(res, f0=0, f1=None):
+    """The bot team's finished units in (f0, f1], each with its build time in seconds (creation -> finished).  Runs saved before
+    2026-11-29 have no team / army events: then every non-army unit counts."""
+    my = res.get("my_team")
+    out = []
+    for e in res.get("events") or []:
+        if e.get("kind") != "finished" or "born" not in e or e.get("cat") == "com":
+            continue
+        if e["frame"] <= f0 or (f1 is not None and e["frame"] > f1):
+            continue
+        if my is not None and e.get("team", my) != my:
+            continue
+        out.append(((e["frame"] - e["born"]) / 30, e))
+    return out
+
+
+def build_times(res, f0=0, f1=None):
+    """Per category: n, median / p90 / max build seconds, how many took over SLOW_BUILD_S and their metal (half-built = metal idle)."""
+    by = {}
+    for d, e in build_events(res, f0, f1):
+        by.setdefault(e.get("cat", "?"), []).append((d, e))
+    stats = {}
+    for cat, xs in by.items():
+        ds = sorted(d for d, _ in xs)
+        slow = [(d, e) for d, e in xs if d > SLOW_BUILD_S]
+        stats[cat] = {"n": len(ds), "med": statistics.median(ds), "p90": ds[min(len(ds) - 1, int(0.9 * len(ds)))], "max": ds[-1],
+                      "slow": len(slow), "slow_m": sum(e.get("m", 0) for _, e in slow)}
+    return stats
+
+
 def summarize(res):
     tl = res.get("timeline") or []
     s = {"errors": len(res.get("errors") or []), "wall": round(res.get("wall_secs", 0), 1)}
     # errors the bot caught itself (pcall'd handlers log "[XX] ERROR ..." and play on; 2026-11-27: the air-lab site crash froze one seed's eco
     # with "errors" at 0 -- knowledge/tracking_log.md #11)
     s["handler_errors"] = sum(1 for row in (res.get("log") or []) if isinstance(row, list) and len(row) > 1 and "] ERROR" in str(row[1]))
+    # build times (2026-11-29, tracking_log #12): units that took over SLOW_BUILD_S from creation to finished, whole run and first 6 minutes
+    bt = build_times(res)
+    s["slow20_n"] = sum(v["slow"] for v in bt.values())
+    s["slow20_m"] = round(sum(v["slow_m"] for v in bt.values()))
+    for cat, v in bt.items():
+        if v["slow"]:
+            s[f"slow20_{cat}"] = v["slow"]
+    s["slow20_6min"] = sum(v["slow"] for v in build_times(res, 0, 6 * 1800).values())
     for m in (6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 30):
         v = avg_income(tl, m * 1800)
         if v is not None:
@@ -611,6 +653,15 @@ def cmd_report(a):
               f"mex {n.get('mex', 0)} wind {n.get('wind', 0)} nano {n.get('nano', 0)} moho {n.get('moho', 0)} fus {n.get('fusion', 0)}")
     if len(grids) > a.grids:
         print(f"  ... {len(grids) - a.grids} more (--grids N)")
+    # build times (creation -> finished)
+    bt = build_times(res)
+    print(f"\nBuild times, s (creation -> finished; over {SLOW_BUILD_S} s = slow):  cat  n  median  p90  max  slow  metal in slow builds")
+    for cat, v in sorted(bt.items(), key=lambda kv: -kv[1]["slow"]):
+        print(f"  {cat:8s} {v['n']:5d} {v['med']:6.1f} {v['p90']:6.1f} {v['max']:6.0f} {v['slow']:5d} {v['slow_m']:8.0f}")
+    worst = sorted(build_events(res, 0, a.slow_until * 1800 if a.slow_until else None), key=lambda de: -de[0])[: a.slowest]
+    if worst:
+        print(f"Slowest {len(worst)}" + (f" before {a.slow_until}:00" if a.slow_until else "") + ": " +
+              "  ".join(f"{e['name']}@{clock(e['born'])} {d:.0f}s{(' by ' + e['by']) if e.get('by') else ''}" for d, e in worst))
     # decision log highlights
     import re
     keys = re.compile(r"AIR LAB finished|first grid|ENERGY PUSH|RETROFIT CONS|retrofit started|cap tight|T2 TOP-UP|consolidating|SECOND AIR LAB|no new grid")
@@ -633,6 +684,19 @@ def _runs(path):
     return [json.load(open(p, encoding="utf-8")) for p in files]
 
 
+def _build_window(res, f0, f1):
+    """slow_* = units finished in the window that took over SLOW_BUILD_S; bt_nano / bt_lab = their median build seconds."""
+    bt = build_times(res, f0, f1)
+    out = {"slow_all": sum(v["slow"] for v in bt.values())}
+    for cat in ("nano", "lab", "mex", "wind", "con", "army"):
+        if cat in bt:
+            out["slow_" + cat] = bt[cat]["slow"]
+    for cat in ("nano", "lab"):
+        if cat in bt:
+            out["bt_" + cat] = bt[cat]["med"]
+    return out
+
+
 def _window_stats(runs, f0, f1):
     """Medians over seeds of window averages and end-of-window counts / ledger / spend."""
     rows = []
@@ -653,6 +717,7 @@ def _window_stats(runs, f0, f1):
             "bp_build%": 100 * g.get("build", 0) / tot, "bp_idle%": 100 * (g.get("idle", 0) + g.get("no_target", 0) + g.get("wait", 0)) / tot,
             **{"spent_" + k: (sp_b.get(k, 0) - sp_a.get(k, 0)) / ((f1 - f0) / 30) for k in set(sp_b) | set(sp_a)},
             **alloc_window(a, b),
+            **_build_window(r, f0, f1),
         })
     if not rows:
         return {}
@@ -665,7 +730,8 @@ def cmd_compare(a):
     print(f"A = {a.a} ({len(A)} runs)   B = {a.b} ({len(B)} runs)   values are medians over runs; spent_* = metal/s by what was built")
     step = int(a.window * 1800)
     keys = ["m_inc", "m_use", "e_inc", "m_bank", "e_bank%", "n_mex", "n_moho", "n_wind", "n_fusion", "n_nano", "n_con", "n_lab",
-            "bp_build%", "bp_idle%", "payback_s", "bp_eco", "bpt_eco%", "bpt_bp%", "bpt_army%", "bpt_off%"]
+            "bp_build%", "bp_idle%", "payback_s", "bp_eco", "bpt_eco%", "bpt_bp%", "bpt_army%", "bpt_off%",
+            "slow_all", "slow_nano", "slow_lab", "slow_mex", "slow_wind", "slow_con", "slow_army", "bt_nano", "bt_lab"]
     windows = list(range(step, int(max(r["timeline"][-1]["frame"] for r in A + B)) + 1, step))
     stats = [(f1, _window_stats(A, f1 - step, f1), _window_stats(B, f1 - step, f1)) for f1 in windows]
     spend = sorted({k for _, sa, sb in stats for k in list(sa) + list(sb) if k.startswith("spent_")})
@@ -863,6 +929,7 @@ def main():
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("report")
     p.add_argument("run"); p.add_argument("--window", type=float, default=2.0); p.add_argument("--grids", type=int, default=25)
+    p.add_argument("--slowest", type=int, default=15, help="list the N slowest builds"); p.add_argument("--slow-until", type=int, default=None, help="... finished before this minute")
     p.set_defaults(fn=cmd_report)
     p = sub.add_parser("calibrate")
     p.add_argument("real", nargs="+", help="real result jsons (globs ok) with [SNAP] dumps")

@@ -482,9 +482,11 @@ local function Finish(t)
             W.Kill(m, "upgraded")
         end
     end
-    if t.cat ~= "army" then
-        Event("finished", { id = t.id, name = t.d.name, cat = t.cat, x = t.x, z = t.z, born = t.born })
-    end
+    -- every finished unit (army too, 2026-11-29: the build-time stat, eco_sim.py build_times): born = when its frame was placed / the lab
+    -- started it; by = the category of the unit that started it (com / con / nano / lab); m = metal cost
+    local b = t.builderID and W.units[t.builderID]
+    Event("finished", { id = t.id, name = t.d.name, cat = t.cat, x = t.x, z = t.z, born = t.born, team = t.team,
+                        by = b and b.cat or nil, m = t.d.metalCost or 0 })
     W.teams[t.team].finishedN = (W.teams[t.team].finishedN or 0) + 1
     W.callin("UnitFinished", t.id, t.defID, t.team)
 end

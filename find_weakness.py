@@ -336,6 +336,32 @@ def lab_underused(m):
                    "more labs only once every lab is >= 50% utilized (line_transition NC_T2_LAB_NEED); feed the labs nanos / queue first")
 
 
+def slow_builds(m):
+    """Buildings / units that took over 20 s from creation to finished (tracker [TRK] build, 2026-11-29; tracking_log #12)."""
+    rows = m.by_kind.get("build", [])
+    if not rows:
+        return None
+    last = rows[-1]
+    n, metal = int(last.get("cum_slow", 0)), float(last.get("cum_slow_m", 0))
+    early = [r for r in rows if r["frame"] <= 6 * MIN]
+    n6 = int(early[-1].get("cum_slow", 0)) if early else 0
+    if n < 5 and n6 < 2:
+        return None
+    cats = {}
+    for r in rows:
+        for k, v in r.items():
+            if k.startswith("slow_") and k not in ("slow_all", "slow_m"):
+                cats[k[5:]] = cats.get(k[5:], 0) + int(v)
+    top = sorted(cats.items(), key=lambda kv: -kv[1])[:4]
+    worst = max(rows, key=lambda r: r.get("slow_m", 0))
+    ev = [f"{n} builds took over 20 s ({metal:.0f} metal sat half-built), {n6} of them by 6:00",
+          "by category: " + ", ".join(f"{c} {k}" for c, k in top),
+          f"worst window ending {mmss(worst['frame'])}: {int(worst.get('slow_all', 0))} slow, {float(worst.get('slow_m', 0)):.0f} metal"]
+    return finding("slow_builds", 15 + min(50, 3 * n6 + n / 10), "buildings and units take too long to go up", ev,
+                   "chain new nanos within reach of standing ones, or fly build power in first; never start more frames than the "
+                   "build power on them can finish in 20 s")
+
+
 def production_idle(m):
     bad = []
     for u in m.by_kind.get("units", []):
@@ -616,7 +642,7 @@ DETECTORS = [early_threat_undefended, no_early_warning, late_scouting, no_counte
              no_ground_defense, builder_attrition, metal_float, production_idle,
              undefended_economy, slow_macro, unit_cap_pressure, army_scattered, bad_trades,
              piecemeal_engagement, aa_coverage_gap, strategic_exposure, commander_exposed,
-             radar_warning_unused, bp_overbuilt, lab_underused, no_higher_tier_ground_labs]
+             radar_warning_unused, bp_overbuilt, lab_underused, no_higher_tier_ground_labs, slow_builds]
 
 
 def compare(m):

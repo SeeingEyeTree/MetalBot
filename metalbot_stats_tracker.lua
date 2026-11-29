@@ -25,6 +25,10 @@
 --                what killed us (killers=name:count,...), damage, kills seen
 --   [TRK] reach  every 15 s: share of army-unit life spent within 15 s / 15-30 s / 30 s of move
 --                time (range-adjusted) of enemy units it can hit; see snapshotReach
+--   [TRK] build  every 30 s (2026-11-29, user: "if it takes longer than 20 seconds for the building or unit to be built you are doing
+--                something wrong"): own units finished in the window, by build category (mex wind energy nano lab con army defense other):
+--                n_<cat> med_<cat> max_<cat> (seconds from creation to finished) slow_<cat> (over 20 s); slow_all / slow_m (metal in slow
+--                builds) in the window; cum_slow / cum_slow_m since the start.  find_weakness.py slow_builds reads it.
 --   [TRK] event  name=<milestone> [extra key=value ...]
 -- All counters are cumulative unless the key says otherwise; diff consecutive rows for
 -- rates. bot_testing.py parses these into result["tracker_timeline"];
@@ -181,6 +185,11 @@ local arrivals = {n = 0, warned = 0, leads = {}}
 
 -- ability to act
 local born = {}                   -- own uid -> {fx, fz, f}: factory that built it, finish frame
+-- build times ([TRK] build)
+local SLOW_BUILD_S = 20
+local buildStart = {}             -- own uid -> frame it was created (frame placed / the lab started it)
+local buildWin = {}               -- cat -> list of build seconds finished this window
+local buildSlowM, cumSlow, cumSlowM = 0, 0, 0
 local labDefID = nil              -- our ground T1 factory def, for the free-site test
 local siteOffset, exitOffset = 0, 0
 
@@ -576,8 +585,21 @@ end
 
 -- ── Callbacks that keep cumulative counters ──────────────────────────────────
 
+-- Build category for [TRK] build: roleOf, with wind split from the other energy, factory -> lab, utility -> other
+local function buildCat(defID)
+    local r = roleOf(defID)
+    if r == "energy" then
+        local d = UnitDefs[defID]
+        return (d and (d.windGenerator or 0) > 0) and "wind" or "energy"
+    end
+    if r == "factory" then return "lab" end
+    if r == "utility" then return "other" end
+    return r
+end
+
 -- Remember which factory built each unit, for the "stuck at the factory door" test.
 function widget:UnitCreated(unitID, unitDefID, teamID, builderID)
+    if teamID == myTeam and builderID then buildStart[unitID] = Spring.GetGameFrame() end
     if teamID ~= myTeam or not builderID then return end
     local bd = Spring.GetUnitDefID(builderID)
     if bd and roleOf(bd) == "factory" then
@@ -592,6 +614,18 @@ function widget:UnitFinished(unitID, unitDefID, teamID)
     finishedByRole[role] = (finishedByRole[role] or 0) + 1
     local f = Spring.GetGameFrame()
     if born[unitID] then born[unitID].f = f end
+    local b0 = buildStart[unitID]
+    if b0 then
+        buildStart[unitID] = nil
+        local cat, dt = buildCat(unitDefID), (f - b0) / 30
+        local w = buildWin[cat]
+        if not w then w = {}; buildWin[cat] = w end
+        w[#w + 1] = dt
+        if dt > SLOW_BUILD_S then
+            local m = (UnitDefs[unitDefID] or {}).metalCost or 0
+            buildSlowM, cumSlow, cumSlowM = buildSlowM + m, cumSlow + 1, cumSlowM + m
+        end
+    end
     local _, _, aaOnly = capsOf(unitDefID)
     if role == "mex" then
         mexFinished = mexFinished + 1
@@ -636,6 +670,7 @@ function widget:UnitDestroyed(unitID, unitDefID, teamID, attackerID, attackerDef
     local f = Spring.GetGameFrame()
     if teamID == myTeam then
         born[unitID] = nil
+        buildStart[unitID] = nil
         local role, mv = roleOf(unitDefID), cost(unitDefID)
         -- a frame still being built is worth what was put into it (2026-10-31)
         local _, _, _, _, buildProgress = Spring.GetUnitHealth(unitID)
@@ -1661,6 +1696,24 @@ local function snapshotIntel(f)
         iMv, iNear, iScout, nFronts, defMv, defMv > 0 and bigMv / defMv or 0, #fparts > 0 and table.concat(fparts, ";") or "-"))
 end
 
+local function snapshotBuild(f)
+    local parts, slowAll = {}, 0
+    for _, cat in ipairs({ "mex", "wind", "energy", "nano", "lab", "con", "army", "defense", "other" }) do
+        local w = buildWin[cat]
+        if w and #w > 0 then
+            table.sort(w)
+            local slow = 0
+            for i = #w, 1, -1 do if w[i] > SLOW_BUILD_S then slow = slow + 1 else break end end
+            slowAll = slowAll + slow
+            parts[#parts + 1] = string.format("n_%s=%d med_%s=%.1f max_%s=%.0f slow_%s=%d", cat, #w, cat, w[math.floor((#w + 1) / 2)],
+                cat, w[#w], cat, slow)
+        end
+    end
+    emit("build", f, string.format("slow_all=%d slow_m=%.0f cum_slow=%d cum_slow_m=%.0f %s", slowAll, buildSlowM, cumSlow, cumSlowM,
+        table.concat(parts, " ")))
+    buildWin, buildSlowM = {}, 0
+end
+
 local function snapshotCombat(f)
     local s = teamStats() or {}
     local names = {}
@@ -1829,5 +1882,6 @@ function widget:GameFrame(n)
         safe("units", snapshotUnits, n)
         safe("intel", snapshotIntel, n)
         safe("combat", snapshotCombat, n)
+        safe("build", snapshotBuild, n)
     end
 end

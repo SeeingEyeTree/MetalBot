@@ -282,7 +282,7 @@ return function(args)
     local result = {
         args = { bot = args.bot, seed = args.seed, end_frame = END, vacuum = args.vacuum, set = setOv, presets = presetOv,
                  phys = args.phys or {} },
-        timeline = timeline, snaps = snaps, events = W.events, log = log, errors = errors, missing = missing,
+        timeline = timeline, snaps = snaps, events = W.events, log = log, errors = errors, missing = missing, my_team = W.myTeam,
         overrides_not_applied = notApplied, blocked_by = W.teams[W.myTeam].blockedBy or {},
         prof = { wall = os.clock() - wall0, callin = prof.callin, step = prof.step, orders = prof.orders,
                  minute_wall = minuteWall, orders_given = W.ordersGiven or 0, scans = Spring and Spring.__scans },

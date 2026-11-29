@@ -225,6 +225,11 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
   - Options off: `order_check` identical for all 7 bots.
 - **Notes:** `knowledge/bots/needs_2026-11-26.md`; tracking_log #9.
 
+**2026-11-29: CORE_NEEDS macro clean-up, split into packages on branches** (base `needs-cleanup`; plan and briefs in
+`knowledge/plans/needs_cleanup_2026-11-29.md`). P0 (done): the BUILD-TIME stat -- creation -> finished per category, over 20 s = slow
+(user: "nothing should take more than 20 seconds to go up"): eco_sim `slow` per run, `compare` `slow_*` / `bt_*`, `report --slowest`;
+tracker `[TRK] build`; find_weakness `slow_builds` (tracking_log #12). Baselines: `ecosim/runs/p0_base_10` / `p0_base_20`.
+
 **2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
 of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
 and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,

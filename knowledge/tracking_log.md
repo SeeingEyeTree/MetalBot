@@ -306,3 +306,19 @@ Keep it light: a measure that does not separate before from after on real runs i
 - **Fix.** Claim the site whenever the lab is about to be queued.  order_check identical for all 7 bots (none hit the path).
 - **Measure.** eco_sim summary `handler_errors` (printed as `herr` per run): rows the bot's own handlers caught (`] ERROR`).
 - **Before -> after:** the two frozen seeds 1 / 1 -> 0 (6 seeds each); 20:00 worst-seed income 542 -> 2,372 m/s.
+
+## 12. Nothing measured how long buildings and units take to go up (2026-11-29, CORE_NEEDS clean-up P0)
+
+- **Problem.** User: "CORE_NEEDS does all the right things but slowly ... if it takes longer than 20 seconds for the building or unit to be
+  built you are doing something wrong. A half built building is just a waste of metal." The spine's first nanos took 53-65 s and nothing
+  reported it; the only timings were one-off `[LT] ... N s after it was queued` rows for a few labs.
+- **Measure.**
+  - eco_sim: every `finished` event (army too, with `team`, `by` = the starter's category, `m` = metal) -> `eco_sim.py build_times`:
+    summary `slow20_n` / `slow20_m` / `slow20_<cat>` / `slow20_6min` (printed per run as `slow N (M by 6:00)`), `compare` rows
+    `slow_*` / `bt_nano` / `bt_lab` per window, `report` table + `--slowest N --slow-until MIN`.
+  - Real games: tracker `[TRK] build` every 30 s (`n_ / med_ / max_ / slow_<cat>`, `slow_m`, `cum_slow`, `cum_slow_m`);
+    `find_weakness.py slow_builds`.
+  - Build time = creation (frame placed / lab started) -> finished.  The walk or queue wait BEFORE a frame is placed is not in it.
+- **Baseline** (CORE_NEEDS, eco_sim 6 seeds, `ecosim/runs/p0_base_20`): 450-523 slow builds per 20-min game, 11-13 by 6:00.
+  Seed 1 by category: nano 180 (41k metal), mex 107, fusion 66 (238k metal half-built), army 58, wind 48, con 23, moho 18, lab 15.
+  `army_baseline.py`: SHORT at 6:00 (0.45) and 16-20:00.
