@@ -10,6 +10,9 @@ local P = {
     GROUND_Y      = 450,     -- flat map; [UMAP] groundHeight 449.98
     START         = { { 2816, 1904 }, { 9472, 10384 } },   -- bot_testing.py DEFAULT_STARTPOS (team 0, team 1); 2026-10-30: ~400 elmos further in than 2400 / 9888 so the nano-column block fits
     MAX_UNITS     = 3000,    -- harness modoption maxunits
+    -- true: armed mobile units ("army" category) stay alive but take no unit-cap slot (eco_sim.py --army-uncapped).  Nothing
+    -- kills the army in a --no-vacuum run, so it piled up to the cap and blocked the eco (and set off the bot's cap logic).
+    ARMY_UNCAPPED = false,
     START_METAL   = 1000,    -- BAR start resources
     START_ENERGY  = 1000,
     BASE_M_STORAGE = 500,    -- team storage = this + sum of finished units' metalStorage ([SNAP] 1:00 and 10:00: ms - units = 500)

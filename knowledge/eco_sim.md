@@ -90,6 +90,22 @@ STANCE_ECO2, 4 real games vs 8 sim seeds (`calibrate`): metal income 10:00 382 v
 ~10-20% from 16:00; calibration error 0.150 (better than for base STANCE_BOT).  Sim vs real for STANCE_ECO: the sim is ~1.3x optimistic at 18-20 min; the clearest gap is the first fusion (real: none by 14:00,
 sim: 10) and T2 labs (real 25 at 20:00, sim 38).  Next calibration item: why the real energy push starts later.
 
+## Army and the unit cap: `--army-uncapped` (2026-11-27)
+
+Nothing kills the army in a `--no-vacuum` run (the vacuum run self-destructs armed mobile units 45 s after they finish,
+`ecosim/vac_snippet.lua`), so it piled up to the 3000 cap and the eco stopped building. `--army-uncapped` (physics `ARMY_UNCAPPED`;
+in a sweep, `"phys": {"ARMY_UNCAPPED": true}`) keeps the army alive and ordered but gives it no cap slot. `GetTeamUnitCount` /
+`GetTeamMaxUnits` then report the non-army count only, so the bot's own cap logic does not fire either. The timeline row's `army_free`
+is the uncapped army. CORE_v5, seed 1, 20 min: income at 20:00 was 1294 m/s off (cap hit, 176k metal wasted) and 2717 m/s on
+(2103 capped units at the end; 1288 uncapped army units at 18:00).
+
+## Same seed, same game: `--deterministic` (2026-11-27, KPF 36)
+
+LuaJIT's `pairs` order changes per process, and with live armies (`--no-vacuum`) that splits two runs of one seed (CORE_v5 seed 1: at 9:20,
+574k vs 625k metal by 20:00). Vacuum runs matched exactly in 3 of 3. `--deterministic` (sweep base `"deterministic": true`) uses the fixed
+`pairs` order of `order_check` without the order dump: identical runs, ~2.5x slower. The fixed order plays a different game from normal mode
+(CORE_v5 vacuum 905k vs 573k metal by 20:00), so never compare a deterministic run with a normal one.
+
 ## Spending the eco: the Dragon army sink (user, 2026-10-14)
 
 "More eco is only good to spend on units."  `--sink` (physics `SINK`, world.lua "army spending sink") adds magic blocks of 1 coraap +

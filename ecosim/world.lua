@@ -51,7 +51,7 @@ function W.Init(phys, defs)
             metal = P.START_METAL, energy = P.START_ENERGY, mStor = 0, eStor = 0,
             mInc = 0, eInc = 0, mPull = 0, ePull = 0, mExp = 0, eExp = 0, mWaste = 0, eWaste = 0,
             mProduced = 0, eProduced = 0, mUsed = 0, eUsed = 0, mReclaimed = 0,
-            unitStorM = 0, unitStorE = 0, count = 0, list = nil, set = {},
+            unitStorM = 0, unitStorE = 0, count = 0, armyFree = 0, list = nil, set = {},
             energyMake = 0, metalMake = 0, wind = 0, upkeepE = 0, mexes = {}, mexInc = 0, makers = {},
             ledger = {}, spentBy = {}, stallM = 0, stallE = 0, steps = 0,
         }
@@ -378,7 +378,9 @@ local function NewUnit(defID, team, x, z, facing, beingBuilt, builderID)
     W.units[id] = u
     u.hk = HashAdd(W.hash, u)
     local T = W.teams[team]
-    T.set[id] = true; T.list = nil; T.count = T.count + 1
+    T.set[id] = true; T.list = nil
+    if P.ARMY_UNCAPPED and u.cat == "army" then u.capFree = true; T.armyFree = T.armyFree + 1   -- takes no cap slot
+    else T.count = T.count + 1 end
     if not d.canMove then
         if (d.extractsMetal or 0) > 0 then
             local o = W.occ[floor(x / 8) * SQ + floor(z / 8)]
@@ -454,7 +456,8 @@ function W.Kill(u, reason, attackerID)
         local fb = W.frameHash[u.fk]; if fb then fb[u.id] = nil end
     end
     local T = W.teams[u.team]
-    T.set[u.id] = nil; T.list = nil; T.count = T.count - 1
+    T.set[u.id] = nil; T.list = nil
+    if u.capFree then T.armyFree = T.armyFree - 1 else T.count = T.count - 1 end
     u.dead = true
     if u.cat ~= "army" then Event("destroyed", { id = u.id, name = u.d.name, reason = reason, x = u.x, z = u.z }) end
     W.callin("UnitDestroyed", u.id, u.defID, u.team, attackerID, nil, nil)     -- attackerID: stress_recovery.py kills "as the enemy"

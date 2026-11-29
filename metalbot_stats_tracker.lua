@@ -58,6 +58,7 @@
 --   ground_fac, fac_exit_ok, fac_exit_unknown   ground factories; how many have a path to open
 --                   ground (Spring.RequestPath); unknown = the engine gave no answer
 --   stuck_units     army units >STUCK_AGE after finishing, still at their factory, not moving
+--   stuck_top       (2026-11-27) the most common stuck ones as unit@lab:n,... (top 4; "-" = none): anchors holding a post vs units boxed in
 --   air_trans       air transports (can lift units out of a boxed-in factory)
 -- Awareness (intel row):
 --   fresh_home/corridor/enemy/mex   age-weighted knowledge of each zone, 0-1 (-1 = no such zone);
@@ -581,7 +582,7 @@ function widget:UnitCreated(unitID, unitDefID, teamID, builderID)
     local bd = Spring.GetUnitDefID(builderID)
     if bd and roleOf(bd) == "factory" then
         local x, _, z = Spring.GetUnitPosition(builderID)
-        if x then born[unitID] = { fx = x, fz = z } end
+        if x then born[unitID] = { fx = x, fz = z, lab = (UnitDefs[bd] or {}).name } end
     end
 end
 
@@ -1071,7 +1072,12 @@ local function collectOne(ab, uid, defID, role, f)
         if b and b.f and f - b.f >= STUCK_AGE then
             local x, _, z = Spring.GetUnitPosition(uid)
             local _, _, _, sp = Spring.GetUnitVelocity(uid)
-            if x and dist2d(x, z, b.fx, b.fz) <= STUCK_R and (sp or 0) < 1 then ab.stuck = ab.stuck + 1 end
+            if x and dist2d(x, z, b.fx, b.fz) <= STUCK_R and (sp or 0) < 1 then
+                ab.stuck = ab.stuck + 1
+                local k = (d.name or "?") .. "@" .. tostring(b.lab or "?")
+                ab.stuckBy = ab.stuckBy or {}
+                ab.stuckBy[k] = (ab.stuckBy[k] or 0) + 1
+            end
         end
     end
     if d.canFly and (d.transportCapacity or 0) > 0 then ab.airTrans = ab.airTrans + 1 end
@@ -1191,10 +1197,17 @@ local function abilityFields(ab)
         " fac_bp=%.0f fac_bp_open=%.0f fac_bp_useful=%.0f mob_bp=%.0f army_em=%.2f army_m_per_bp=%.4f "
         .. "build_sites=%d build_tested=%d ground_fac=%d fac_exit_ok=%d fac_exit_unknown=%d "
         .. "stuck_units=%d air_trans=%d nano_idle_bp=%.0f home_guard_gnd_mv=%.0f home_guard_air_mv=%.0f "
-        .. "rez=%d util_intel=%d max_tech=%d",
+        .. "rez=%d util_intel=%d max_tech=%d stuck_top=%s",
         facBp, facBpOpen, facBpUseful, ab.mobBp, M > 0 and E / M or 0, BT > 0 and M / BT or 0,
         sites, tested, groundFac, exitOk, exitUnknown, ab.stuck, ab.airTrans,
-        ab.nanoIdleBp, ab.guardGnd, ab.guardAir, ab.rez, ab.utilIntel, ab.maxTech)
+        ab.nanoIdleBp, ab.guardGnd, ab.guardAir, ab.rez, ab.utilIntel, ab.maxTech, (function()
+            local l = {}
+            for k, n in pairs(ab.stuckBy or {}) do l[#l + 1] = { k = k, n = n } end
+            table.sort(l, function(a, b) if a.n ~= b.n then return a.n > b.n end; return a.k < b.k end)
+            local out = {}
+            for i = 1, math.min(4, #l) do out[i] = l[i].k .. ":" .. l[i].n end
+            return #out > 0 and table.concat(out, ",") or "-"
+        end)())
 end
 
 -- ── Snapshots ────────────────────────────────────────────────────────────────

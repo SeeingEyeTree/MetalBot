@@ -164,6 +164,7 @@ def simulate(cfg):
         "end_frame": int(cfg.get("minutes", 20) * 1800), "seed": cfg.get("seed", 1),
         "phys": cfg.get("phys") or {}, "set": cfg.get("set") or {}, "presets": cfg.get("presets") or {},
         "snap_every": cfg.get("snap_every", 1800), "sink": bool(cfg.get("sink")),
+        "deterministic": bool(cfg.get("deterministic")),
     }
     if cfg.get("trace"):
         args["trace"] = list(cfg["trace"])
@@ -225,7 +226,9 @@ def parse_seeds(s):
 def cfg_from_args(a):
     cfg = {"bot": a.bot, "minutes": a.minutes, "vacuum": not a.no_vacuum,
            "set": parse_kv(a.set, nested=True), "presets": parse_presets(a.preset), "phys": parse_kv(a.phys),
-           "patch": a.patch, "trace": a.trace, "sink": a.sink}
+           "patch": a.patch, "trace": a.trace, "sink": a.sink, "deterministic": a.deterministic}
+    if a.army_uncapped:
+        cfg["phys"]["ARMY_UNCAPPED"] = True
     if a.no_unit_controller:
         cfg["widgets"] = WIDGETS[:2]
     return cfg
@@ -247,7 +250,7 @@ def cmd_run(a):
     for tag, s in run_many(jobs, a.jobs):
         sums[tag] = s
         print(f"  {tag}: " + (s.get("crash") or "  ".join(f"{m}:{s.get(f'inc{m}', '-')}" for m in (8, 10, 12, 14, 16, 18, 20))
-                                 + f"  err {s.get('errors')}  wall {s.get('wall')}s"), flush=True)
+                                 + f"  err {s.get('errors')}  herr {s.get('handler_errors', 0)}  wall {s.get('wall')}s"), flush=True)
     print_group(a.tag, list(sums.values()))
     print(f"{len(jobs)} runs in {time.time() - t0:.0f}s wall")
 
@@ -382,6 +385,9 @@ def avg_income(tl, frame, window=900):
 def summarize(res):
     tl = res.get("timeline") or []
     s = {"errors": len(res.get("errors") or []), "wall": round(res.get("wall_secs", 0), 1)}
+    # errors the bot caught itself (pcall'd handlers log "[XX] ERROR ..." and play on; 2026-11-27: the air-lab site crash froze one seed's eco
+    # with "errors" at 0 -- knowledge/tracking_log.md #11)
+    s["handler_errors"] = sum(1 for row in (res.get("log") or []) if isinstance(row, list) and len(row) > 1 and "] ERROR" in str(row[1]))
     for m in (6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 30):
         v = avg_income(tl, m * 1800)
         if v is not None:
@@ -841,6 +847,10 @@ def main():
     p.add_argument("--trace", type=int, nargs="+", help="unit ids whose orders and command pops are logged ([TRACE])")
     p.add_argument("--no-vacuum", action="store_true"); p.add_argument("--no-unit-controller", action="store_true")
     p.add_argument("--sink", action="store_true", help="army spending sink: Dragon blocks absorb metal eco cannot spend (physics SINK)")
+    p.add_argument("--army-uncapped", action="store_true",
+                   help="armed mobile units take no unit-cap slot, so a --no-vacuum army cannot fill the cap (physics ARMY_UNCAPPED)")
+    p.add_argument("--deterministic", action="store_true",
+                   help="fixed pairs() order, so the same seed gives the same game (KPF 36; slower)")
     p.set_defaults(fn=cmd_run)
     p = sub.add_parser("sweep")
     p.add_argument("spec"); p.add_argument("--tag"); p.add_argument("--seeds"); p.add_argument("--jobs", type=int, default=6)

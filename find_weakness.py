@@ -578,11 +578,45 @@ def radar_warning_unused(m):
                    "DecodeSpeed): send interceptors/scouts, start defences")
 
 
+
+# no_higher_tier_ground_labs (knowledge/tracking_log.md #10, 2026-11-27): metal floats while no T2 / T3 GROUND lab stands -- the army cannot climb a
+# tier (slot_spine's lane ground test rejected every lane: games 6-8 never had a T2 vehicle plant / bot lab / gantry with 200-324k banked).  The
+# tracker's `labs` row lists every lab by name; max_tech does not separate it (a T2 AIR lab counts).
+T2_GROUND_LABS = {"coravp", "coralab", "corgant", "corhalab", "armavp", "armalab", "armshltx", "corgantuw", "armshltxuw"}
+FLOAT_S_INCOME = 30
+
+
+def no_higher_tier_ground_labs(m):
+    labs = m.by_kind.get("labs", [])
+    if not labs:
+        return None
+    first = None
+    for e in labs:
+        names = {it.split("#")[0] for it in (e.get("list") or "").split(",") if it}
+        if names & T2_GROUND_LABS:
+            first = e["frame"]
+            break
+    bad = []
+    for e in m.by_kind.get("eco", []):
+        if e["frame"] < 12 * MIN or (first is not None and e["frame"] >= first):
+            continue
+        if e.get("metal_inc", 0) > 0 and e.get("metal", 0) >= FLOAT_S_INCOME * e["metal_inc"]:
+            bad.append(e)
+    if len(bad) < 3:
+        return None
+    worst = max(bad, key=lambda e: e["metal"])
+    ev = [f"{len(bad)} eco rows after 12:00 with >= {FLOAT_S_INCOME} s of income banked and no T2 / T3 ground lab standing",
+          f"peak {worst['metal']:.0f} banked at {worst['metal_inc']:.0f} m/s at {mmss(worst['frame'])}",
+          "first T2 / T3 ground lab: " + (mmss(first) if first is not None else "never")]
+    return finding("no_higher_tier_ground_labs", 40 + min(45, 3 * len(bad)),
+                   "Metal floats but no T2 / T3 ground lab stands: the army cannot climb a tier", ev,
+                   "slot_spine: why the lab plan's T2 / T3 labs are not placed (the [NEED] row's 'labs standing/planned', [SLOT] 'wants N more')")
+
 DETECTORS = [early_threat_undefended, no_early_warning, late_scouting, no_counter_air,
              no_ground_defense, builder_attrition, metal_float, production_idle,
              undefended_economy, slow_macro, unit_cap_pressure, army_scattered, bad_trades,
              piecemeal_engagement, aa_coverage_gap, strategic_exposure, commander_exposed,
-             radar_warning_unused, bp_overbuilt, lab_underused]
+             radar_warning_unused, bp_overbuilt, lab_underused, no_higher_tier_ground_labs]
 
 
 def compare(m):

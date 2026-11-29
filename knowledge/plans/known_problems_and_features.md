@@ -168,9 +168,6 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
     - no answer to air;
     - a 1-unit squad merges only within 1.5k;
     - the arc is re-planned from the centre every second (units can swap ends when the heading turns sharply).
-- [ ] **KPF 48. Rez bots: reclaim the thing nearest to them, and repair** (2026-11-25, user). `rez_broker.lua`'s wreck job should pick the
-  wreck nearest the rez bot (not the best-valued one far away), and the rez bots should repair damaged army units / buildings near them as a
-  job of their own (`RB.AddJob`: repair already exists as a job kind -- check that it fires and is near-first).
 - [ ] **KPF 49. Enemy scouts that attack are ignored** (2026-11-25, user, playing vs CORE_v5 / CORE_T1G: "the bot does not respond to scouts
   attacking it at all. I was able to kill many cons with just some scouts"). Part of a larger look at the early game the user wants to do.
   Leads, not checked yet:
@@ -203,15 +200,12 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
     (nanos in reach are enough; a clear whose lab is gone is done).
 
 ### To verify (not seen yet)
-- [ ] **KPF 19. Possible live bugs:** a nil `GetUnitDefID` in `unit_runtime.lua:972` (scouts) and `air_lift.lua:154`, seen in replay
-  rebuilds. Check a live infolog.
 - [ ] **KPF 31. Spine nanos pulled by the crews:** every pull so far came from the line; check that the spine rebuilds them.
 - [ ] **KPF 32. Reclaim from `GetUnitResources`:** it worked in a replay rebuild (rez bots 85.7 m/s at 10:30); confirm in a live game.
 - [ ] **KPF 33. Wind chain resilience of the row gap:** a combat-arena test (give a block, kill one wind, count the deaths).
 - [ ] **KPF 34. The 1.4 BP:eco flag threshold for real games:** re-check over a few more results (they now carry `[LED] spend` rows).
 
 ### Tooling / harness
-- [ ] **KPF 36. eco_sim isn't deterministic in normal mode** (the same seed gave different results twice). `order_check` mode is.
 - [ ] **KPF 39. Replay rebuilds:** G1 / G3 kept no bot decision rows and no attributed spend (`explained=0`); the cause was not chased.
 - [ ] **KPF 41. Single-client mode doesn't keep the per-team logs.** Only `bot_echo` tags survive; `[NC]` rows need a replay rebuild.
 
@@ -256,5 +250,23 @@ When a real problem is fixed, end the session with `/track-fix` (`knowledge/trac
 - [x] **KPF 37. The 7 test suites broken by the stance move** (`test_raid_bot`, `test_fsm`, `test_stance_export`, `test_defence_bot`,
   `test_dragon_eco_bot`, `test_line_bomb`, `test_raid_plan`) were deleted (user 2026-11-22: they did not test anything meaningful).
 - [x] **KPF 38. `deploy.ps1` no longer lists stances that no longer exist** (the whole `stances\` folder is copied anyway).
+- [x] **KPF 19. The nil `GetUnitDefID` errors were replay-rebuild only** (2026-11-27). None of the 46 harness results from 11-13 .. 11-27 and none
+  of BAR's live infologs (`data/log`, 347 files; other bar_framework errors do show there) has an error from `unit_runtime.lua` or `air_lift.lua`.
+  The air lift's one (a transport with no def, `UnitDefs[nil].name`) is now skipped; the old `unit_runtime.lua:972` line no longer exists as such.
+- [x] **KPF 36. eco_sim same seed, different game** (2026-11-27). Only with live armies: CORE_v5 `--no-vacuum` seed 1 split at 9:20 (574k vs 625k
+  metal produced by 20:00); vacuum runs matched exactly (3 of 3). Cause: LuaJIT's `pairs` order changes per process. `eco_sim.py run
+  --deterministic` (sweep base `"deterministic": true`) turns on the fixed `pairs` order `order_check` uses: 2 of 2 identical, ~2.5x slower.
+  The fixed order also gives a different game from normal mode (865k vs ~600k no-vacuum, 905k vs 573k vacuum), so compare runs made in the
+  same mode only.
+- [x] **KPF 48. Rez bots never walk past a wreck** (2026-11-27; user: "it is just wrong for a rez bot to walk past a wreck ... walking further
+  into the fight to try and get a better wreck might just lead to getting nothing"; "if it ain't broke don't fix it").
+  - **What changed:** `rez_broker` `NEAR_R` / `DETOUR` (opt-in; CORE_v5 400 / 300). A wreck within NEAR_R of the bot, or at most DETOUR off its way
+    to the best-scored wreck, comes first (nearest first) and the best one is queued behind it. A bot still walking switches to such a wreck when
+    one appears, so its target only gets nearer (no flip-flop).
+  - **Unchanged:** the metal / distance score when nothing is on the way. `SHARE_METAL` still caps the bots per wreck: they share a big wreck
+    and spread over small ones instead of piling onto the nearest.
+  - **Check:** one 15-min game vs CORE_T1G: no errors, `[RB] onway=118` by 14:38 (CORE_T1G, off: 0). `[RB]` is now kept in `bot_echo`.
+  - **Repair** was not changed: it exists (prio 50, under wreck 60) and fired (`repair=1` at 12:38). It takes the friend missing the most
+    value (mobile x3) within `REPAIR_RADIUS` of the bot (`RC.DamagedFriend`): local already, not strictly nearest.
 - [x] **KPF 40. Stats tracker mislabel:** in a replay rebuild our own commander was counted as an enemy (`first_enemy_near_base def=corcom`
   at 3:27 in G2). The tracker now takes the ally team of the team it logs, not of the local player.

@@ -1223,7 +1223,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]", "[OFF]", "[COV]", "[HT]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]", "[OFF]", "[COV]", "[HT]", "[NEED]", "[CP]", "[STRAT]", "[RB]", "[NC]", "[OFF]", "[SLOT]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:
@@ -1792,6 +1792,7 @@ def run_match(
         if found:
             best = max(found, key=lambda f: f.stat().st_size)
             shutil.copy2(str(best), str(demos_dst / best.name))
+            import replay_cleanup; replay_cleanup.register(demos_dst / best.name)
             if verbose:
                 print(f"\nReplay saved: {demos_dst / best.name}")
         elif verbose:

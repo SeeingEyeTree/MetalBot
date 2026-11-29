@@ -243,3 +243,66 @@ Keep it light: a measure that does not separate before from after on real runs i
   - Fixed: nanos in reach suffice; a clear whose lab is gone ends; with `FAST_CLEAR` any lab over the plan's count goes; `EAT_HOLD_S` applies
     to every eat.
   - eco_sim seeds 1-3: 46 / 21 / 30 lab-seconds, every reclaim within 9 s; income 20:00 1360 -> 1271 (inside the seed spread).
+
+## 9. The spine had no plan for getting a con to a lab, and nothing measured the wait (2026-11-27, CORE_NEEDS)
+
+- **Problem.** Getting the right con to the right spot had been a problem for a while (user). The cases:
+  - Lab jobs waited, or a lab was dropped from the plan.
+  - A T2 bot lab's lane job ordered air cons, none of which can place it.
+  - Cons walked across the map.
+- **Root cause** (`slot_spine` `ServiceBuilders` / `HasConSource`):
+  - a lab job could take only the spine's own cons, a broker air con, or a con made by a spine lab;
+  - air cons were ordered for any T2 / T3 lane job;
+  - a lab nothing of the spine's could serve was zeroed in the plan.
+- **Measure.** None existed. `[CP]` rows (`bar_framework/con_plan.lua`) now give:
+  - per lab job: the route chosen (which lab makes which con), the predicted ETA, and the real wait;
+  - every minute: "con waits: N served (mean, worst), M waiting (oldest)".
+- **Fix.** slot_spine `CON_PLAN` (CORE_NEEDS):
+  - the producer with the lowest ETA among all our labs gets the order (a non-spine lab through `lab_orders`);
+  - a con far from its site is flown in;
+  - air cons are ordered only for labs they can place;
+  - `HasConSource` counts all our cons and labs.
+- **Numbers.** There is no before figure: nothing measured the wait before.
+  - eco_sim: 3 waits, mean 5-7 s, against a predicted 15-24 s.
+  - Real game 2 vs CORE_T1G: 18 served, mean 5 s, worst 13 s, 0 waiting at the end.
+
+## 10. The spine could not place a T2 / T3 ground lab, so the army could not climb a tier (2026-11-27, CORE_NEEDS)
+
+- **Problem.** In games 6-8 vs CORE_T1G:
+  - the needs flow asked for Tigers, Sumos, Demons and the T2 bombing run, but none were built;
+  - 200-324k metal floated;
+  - game 8 at 24:00: 279 Incisors, 0 Tigers / Sumos / Demons;
+  - games 6 and 8 never had a T2 vehicle plant / T2 bot lab / gantry; games 3-7 had one, late (15:30-18:30).
+- **Root cause** (`bar_framework/slot_spine.lua`, `GridFreeSlot`): `GRID.SLOT_GROUND_TEST`, added 2026-11-26 to keep T2 labs off lanes the line
+  had built on, tested a lane with `Spring.TestBuildOrder`. That also fails on the spine's OWN corner nanos touching the snapped 144-elmo
+  footprint, so every lane rested 60 s at a time and no T2 lab could stand.
+- **Why nothing flagged it:**
+  - `max_tech` read 2 in every game: the nano columns' T2 AIR lab counts.
+  - `find_weakness metal_float` fired in all games, before and after, without the cause.
+- **Fix.** The lane test fails only on a building that is not the spine's own (`S.labs` / `S.nanos`), over the lab's footprint
+  (`GetUnitsInRectangle`).
+  - eco_sim after the fix: the T2 bot lab stands at 15:34 (its con routed by CON_PLAN), T2 vehicle plants from 16:00, a gantry by 18:29.
+- **Measure.** `find_weakness.py` `no_higher_tier_ground_labs`: metal >= 30 s of income banked in >= 3 eco rows after 12:00 while no T2 / T3
+  GROUND lab (`T2_GROUND_LABS`) stands, read from the tracker's `labs` row. Severity 40 + 3 per row.
+  - The needs `[NEED]` row also prints the spine's lab plan, standing / planned per lab.
+- **Before -> after** (CORE_NEEDS, team 0):
+  - game 8 flagged (13 rows, peak 298k at 5.4k m/s, "never");
+  - games 9 / 10 not flagged: T2 bot lab at 17:00 / 16:00, T2 vehicle plants from 19:30;
+  - game 10: 54 Tigers, 17 Sumos, 20 Dragons at 24:00.
+  - Game 6 (no T2 ground lab either) is NOT flagged: it froze at the unit cap instead of floating.
+  - CORE_T1G is always flagged: a T1-only bot, by design.
+
+
+## 11. The air lab went down on a site it never claimed, and the eco later froze (2026-11-27, opener study, CORE_NEEDS)
+
+- **Problem.** eco_sim, CORE_NEEDS with cons on repeat: 1 seed in 6 (in two variants) froze at 542 m/s from ~11:30 to 20:00 (energy pull
+  12k vs 7.2k income, wind / mex counts flat).  `[LN] ERROR in job-done handler (lab): line_transition.lua:1362: attempt to index field 'site'`
+  at 5:14.
+- **Root cause** (`bar_framework/line_transition.lua`, `UpdateWait`): the air lab is "ready" by `AIR_LAB_INCOME` (110 m/s) or `AIR_LAB_FLOAT`
+  even when the bank test fails, but the site was claimed (`T.site`) only on the bank test, the latest frame or a nearly full lane.  A fast
+  opener reaches 110 m/s at 5:00 with an empty bank: the lab was queued on the unclaimed candidate site, no nanos-first, its slots stayed
+  open to the line, and the finish handler crashed, leaving the transition half done.
+- **Why nothing flagged it:** the handler is pcall'd, so eco_sim's `errors` stayed 0; the frozen seed only showed as a low minimum.
+- **Fix.** Claim the site whenever the lab is about to be queued.  order_check identical for all 7 bots (none hit the path).
+- **Measure.** eco_sim summary `handler_errors` (printed as `herr` per run): rows the bot's own handlers caught (`] ERROR`).
+- **Before -> after:** the two frozen seeds 1 / 1 -> 0 (6 seeds each); 20:00 worst-seed income 542 -> 2,372 m/s.

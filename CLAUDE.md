@@ -188,6 +188,50 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 
 **2026-11-25: human takeover for any bot.** `python candidates/derive_human.py <bot folder> [--name N]` makes `<bot>_HUMAN` (three controllers wrapped with `bar_framework/human_takeover.lua`; refuses monolithic controllers such as DEFENCE_BOT's). In game: ordering a unit takes it, `/mine` `/mineall` take, `/bot` `/botall` give back, `/htauto on|off`, `/htstatus`; `human_panel.lua` (deployed) has the buttons and rings your units. A hand-over makes army_broker forget the unit's duty so a unit handed back is ordered afresh. Formation-drag orders (Lua) bypass auto-take: take first. `/mine` and TAKE SELECTED take any mobile unit (cons, rez bots too; con_broker lets go of a taken con), `/minecons` takes every con and rez bot; auto-take and `/mineall` stay army-only. **Always mine:** `/always` (selected types), `/always tiger`, `/always off tiger`, `/always clear`, `/always list`; or `derive_human.py --always tiger,corkarg` -- a flagged type is yours from the moment it is built. Not yet tried in a real game.
 
+**2026-11-26/27: CORE_NEEDS -- production by NEED instead of stances (uncommitted).**
+- **The bot.** `candidates/CORE_NEEDS` is CORE_v5's config with:
+  - `NEEDS = { PLAN = ... }`;
+  - machine `needs_share` (t1_air's share half only);
+  - every lab in `LAB_CANDIDATES` and no `UNIT_ALLOW` (user: "remove any restrictions").
+- **Needs.** `bar_framework/needs.lua` is strategy's pick source (`strategy:SetSource`); one doctrine stance carries the behaviours and
+  plan fields. Units are added in `needs/categories.lua`.
+  - **Mass** (`needs/mass.lua`): 500 raiders, COUNT first; quality is added one level at a time as the 120 s budget allows (Incisor ->
+    Brute -> Tiger -> Demon). A missing lab's cost is paid once.
+  - **Air:** fighters, then the goal's bomb wave.
+  - **Guard** (`needs/guard.lua`): a threatened spine block gets anchors (Pounder / Sumo) from its labs at lab_orders' "urgent" tier.
+    `defence/anchor.lua` (unit_runtime `ANCHORS`) holds them on MOVE posts.
+  - **Eco:** build near if in time, else Shurikens.
+  - **Overdraw** (`needs/urgent.lua`, user: high builder priority on the builders doing the job).
+- **Spine** (slot_spine):
+  - `GRID.REAL_OBSTACLES` / `SLOT_GROUND_TEST`: the door check sees the real buildings, after the spine grew into the starter line.
+  - `KEEP_UNTIL_BUILT`: make before break.
+  - `CON_PLAN` (`con_plan.lua`): the right con to any lab, from any of our labs, flown if far; `[CP]` rows.
+- **defence_interrupts `AA_NAMES`:** an Eradicator when air flies at a spine grid.
+- **Round 3 (2026-11-27):**
+  - `LAB_UTIL_GATE`: nanos round the T2 / T3 labs before new labs (45% utilization).
+  - Anchors MOVE at the threat and go to heavy_push the moment it is gone (no post).
+  - Offshoots with `AIR_DROP` 4 nanos flown in.
+  - Tracker `stuck_top`; stuck units fell 30-40 -> 5-7.
+  - Game 3 vs CORE_T1G lost on eco (2.6k vs 4.6k).
+- **Round 4 (2026-11-27): the flow of army spending** (`needs/portfolio.lua`).
+  - Mass first (to Brutes); then the extra over the bombing run (escort, then >= 60 Whirlwinds by income), the heavy push (100 at the top
+    tier, Pounder / Sumo / Shiva) and Dragons. The spine now does the sink's job (`SINK` off).
+  - A ladder moves the caps; tags and results bias the split.
+  - Game 5 vs CORE_T1G: won on phi (499k vs 242k); the heavy push killed 526k for 228k. Fixes after it: own-wave attribution, the pause
+    hold, smoothed sizing, the float opens the lab gate.
+- **Results.**
+  - Game vs CORE_T1G: won on phi.
+  - Game vs CORE_v5: lost to its bomber waves. User: test against pre-11-26 bots until the bombing response is worked on.
+  - Options off: `order_check` identical for all 7 bots.
+- **Notes:** `knowledge/bots/needs_2026-11-26.md`; tracking_log #9.
+
+**2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
+of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
+and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,
+income at 20:00 2.75k vs 1.9k (6 seeds). The 1-wind-lab starter (`line_com_w1`), lab first and commander assist (`CMDR_ASSIST_LAB`) all LOST
+in eco_sim (energy binds the first 1:30); kept as opt-in options. Fixed: the air lab was queued on an unclaimed site (tracking_log #11);
+eco_sim prints `herr` (errors the bot's handlers caught). Notes: `knowledge/sessions/opener_2026-11-27.md`.
+
 **2026-11-26: CORE_T1G_AIR, promoted to CORE_v5 -- raid opener, T1 bomber timing attack, eco burst, T2 air (won games 10-16).**
 - **The bot:** now `candidates/CORE_v5` (built as `candidates/CORE_T1G_AIR`), machine `t1_air` v3, stances `t1ga_*`. Every step fires on game state:
   - Incisors -> Brutes;
@@ -294,7 +338,7 @@ who uses it). LINE_CLICK_v16's economy is a line of mex/wind slots (`line_crew.l
 (up to 3 attack groups hitting enemy build power / eco / commander), `slow_front.lua` (Lashers/Pounders/rez bots) and
 `scout_lanes.lua`. Doctrine: win by killing enemy build power/eco/commander, not by trade efficiency. Judge it on enemy
 BP/eco destroyed (`[CK]`, `[SF]` log rows), then A/B on army value. Deploy with `.\deploy.ps1` (default bot is
-`candidates\LINE_CLICK_v16`; `-Bot <folder>` for another). Tests (lupa Lua 5.1, see `tests/LUA_TESTING.md`): `test_click_army`,
+`candidates\LINE_CLICK_v16`; `-Bot <folder>` for another). Tests (lupa Lua 5.1, see `tests/LUA_TESTING.md`):
 `test_slow_front`, `test_scout_lanes`, `test_line_crew`, `test_click_forward`.
 
 **`candidates/LINE_HUMAN/` + `human_control_logger.lua`** record how a person controls units (the line economy, empty unit
@@ -453,6 +497,13 @@ Like adding a test: when a session finds and fixes a real problem, end it with a
 4. **Log it** in `knowledge/tracking_log.md`: problem, root cause, measure and where it lives, before -> after numbers.
 
 One entry per real root cause, not per tweak. Entry #1: build power over-built for the eco it builds (eco payback / BP:eco; `bp_overbuilt`).
+
+## End of session: clean up replays (user, 2026-11-26)
+
+Harness games save `.sdfz` replays into BAR's demos folder (handy during the session, clutter after). Before ending a session run
+`/clean-replays` (`python replay_cleanup.py list | clean | keep <name>`): it deletes the replays the harness made (logged in
+`replays/manifest.jsonl`; the user's own human-game replays are never touched). A notable game is moved into the git-ignored `replays/`
+folder instead (`keep`); ask the user if unsure.
 
 ## Running a test
 

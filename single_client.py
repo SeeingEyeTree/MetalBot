@@ -795,6 +795,7 @@ def run_match_single(bot0_dir, bot1_dir, duration: int, map_name: str, save_repl
             best = max(found, key=lambda f: f.stat().st_size)
             (bt.BAR_DATA_DIR / "demos").mkdir(exist_ok=True)
             shutil.copy2(str(best), str(bt.BAR_DATA_DIR / "demos" / best.name))
+            import replay_cleanup; replay_cleanup.register(bt.BAR_DATA_DIR / "demos" / best.name)
             if verbose:
                 print(f"\nReplay saved: {bt.BAR_DATA_DIR / 'demos' / best.name}")
         elif verbose:

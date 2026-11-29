@@ -14,9 +14,10 @@ return function(args)
     if args.sink then P.SINK.on = true end
     P.SEED = args.seed or 1
     math.randomseed(args.seed or 1)
-    if os.getenv and os.getenv("ECOSIM_ORDER_DUMP") then
+    if args.deterministic or (os.getenv and os.getenv("ECOSIM_ORDER_DUMP")) then
         -- order dumps are diffed between two runs: make `pairs` visit keys in a fixed order (LuaJIT randomises string-hash
         -- order per process, which otherwise changes tie-breaks between runs).  Slower; only for refactor checks.
+        -- KPF 36 (2026-11-27): eco_sim.py --deterministic turns it on without the dump, so the same seed gives the same game.
         local rawpairs, rank = pairs, { number = 1, string = 2, boolean = 3 }
         local function less(a, b)
             local ta, tb = type(a), type(b)
@@ -218,7 +219,7 @@ return function(args)
             frame = frame, m = T.metal, ms = T.mStor, mi = T.mInc, mx = T.mExp, mp = T.mPull,
             e = T.energy, es = T.eStor, ei = T.eInc, ex = T.eExp, ep = T.ePull,
             mprod = T.mProduced, eprod = T.eProduced, mused = T.mUsed, mwaste = T.mWaste, ewaste = T.eWaste,
-            mrecl = T.mReclaimed, units = T.count, fin = fin, wip = wip, bp = bp, mexfrac = T.mexFrac,
+            mrecl = T.mReclaimed, units = T.count, army_free = T.armyFree, fin = fin, wip = wip, bp = bp, mexfrac = T.mexFrac,
             ledger = CopyLedger(T.ledger), spent = CopyLedger({ x = T.spentBy }).x,
             stallM = T.stallM, stallE = T.stallE, blocked = T.blockedBuilds or 0,
             sink_blocks = T.sink and #T.sink.blocks or 0, dragon_m = T.sink and T.sink.unitM_spent or 0,

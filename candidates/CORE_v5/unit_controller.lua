@@ -35,6 +35,8 @@ local UNIT = VFS.Include("LuaUI/Widgets/bar_framework/unit_runtime.lua")
 -- The opening raid (user 2026-10-27; stance raid_start, army = "raid" + survive): units leave as soon as they are made, no early home guards, the first three ground units are free,
 -- a small garrison after that; new production stays home while a ground raid is on the base (HOLD_HOME), six ground scouts first (FIND_SCOUTS), blind groups go to unseen ground.
 UNIT.Install(widget, WG, {
+    -- KPF 48 (user 2026-11-27): a rez bot never walks past a wreck -- one within 400 or at most 300 off its way is taken first, the best one queued behind it
+    REZ_BROKER = { NEAR_R = 400, DETOUR = 300 },
     RAID_RESPONSE = { KEEP_MULT = 1.5, INTRUDER_TTL = 450, OUR_HALF = true, THREAT_HOME = true,
                       AIR_PACK = { MIN = 6, WAIT_S = 20, AA_RATIO = 1.5, AA_R = 900, AA_WAIT_S = 40, RALLY = 0.2 } },   -- user 2026-11-08: Shurikens / Wasps group up (6 or 20 s), hold off enemy AA until 1.5x its value, then shoot it first
       -- (COVER, user 2026-10-30, is replaced by AREA_DEFENCE below: its threat model and line / cut / chase orders are area_defence's borrowed-army squad)

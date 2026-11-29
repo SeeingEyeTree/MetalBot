@@ -52,7 +52,7 @@ still be run on every changed file: the stub runs whatever Lua 5.1 accepts, but 
 `lupa.lua51` runs the same Lua 5.1 the engine uses. From the repo root:
 
 ```sh
-python -c "import lupa.lua51 as L; L.LuaRuntime().execute(open('tests/test_click_army.lua',encoding='utf-8').read())"
+python -c "import lupa.lua51 as L; L.LuaRuntime().execute(open('tests/test_slow_front.lua',encoding='utf-8').read())"
 ```
 
 Suites: test_click_army, test_slow_front, test_scout_lanes, test_line_crew, test_tile_bot, test_human_logger (all passed 2026-10-08), test_mech_bot, test_slot_*.

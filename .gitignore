@@ -32,3 +32,6 @@ runs_*.log
 
 # old game logs from the 2026-10-28 akumar review (65 MB)
 knowledge/sessions/akumar_fmp_2026-10-28/
+
+# Replays kept from sessions (python replay_cleanup.py keep <name>) + the harness manifest
+replays/

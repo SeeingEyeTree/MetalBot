@@ -5,14 +5,14 @@
 
 A quoted Cortex / Armada unit name ("cordecom", 'armawac') counts once per (file, name).  The baseline lists what exists today -- build-order and
 blueprint items (cormex, corwin ...), army pick tables, test-only helpers -- so only NEW literals fail.  A new role literal belongs in roles.lua.
-roles.lua and presets/ are exempt.
+roles.lua, needs/categories.lua and presets/ are exempt.
 """
 import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, "tests", "role_name_baseline.json")
 PAT = re.compile(r"""["']((?:cor|arm)[a-z0-9_]{2,})["']""")
-EXEMPT = ("roles.lua", "signals.lua")      # signals.lua: signal names such as army_value, not unit names
+EXEMPT = ("roles.lua", "signals.lua", "categories.lua")      # signals.lua: signal names such as army_value, not unit names; needs/categories.lua: the needs' unit table (2026-11-26), the roles.lua of the needs
 
 
 def scan():
