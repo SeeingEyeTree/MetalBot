@@ -333,3 +333,22 @@ Keep it light: a measure that does not separate before from after on real runs i
   line or nano-column labs should cost 0.
 - **Before -> after** (6 seeds, `p0_base_10` -> `c_10`): 4,255 -> 2,870 metal in labs by 8:00; labs standing at 8:00 8 -> 5.
   The wing reaches the same strength by 9:00-9:30. Metal used at 10:00 580 -> 619 m/s.
+
+## 14. The spine's first block opened late, out of the standing nanos' reach, and its first labs waited behind other labs (2026-11-29, CORE_NEEDS clean-up A)
+
+- **Problem.** eco_sim CORE_NEEDS (`p0_base_10`, 6 seeds): the first spine block opened at 6:08 (mean), its first nano took 56 s (the con
+  alone), the first two spine labs stood at 8:02 / 8:30, and 80 of 178 spine nanos + labs took over 20 s.
+- **Root causes** (`bar_framework/slot_spine.lua`, `line_transition.lua`):
+  - the block opened only after the line's SECOND vehicle lab + 20 s (`UpdateSpineOpen`, VP2), though its one con came from the first;
+  - `GridAnchorToLine` tested block centres at 350 and `GridPickCell` then opened a different block (0:0, 650 from the vehicle lab's
+    nanos) than the one that was in reach (0:1, 250 away); the nanos went up in blueprint order (front corner first);
+  - `FIRST_VP` counted the adopted line labs, so it never forced anything; nothing kept other labs (the required air lab) out first;
+  - the one con stayed on the block's next nano while a placed first lab had no builder; the next block waited for the grow gate.
+- **Measure.** `python spine_start_report.py <run dirs>`: per seed, when block 1 opened, its nanos' finish and build times, the first two
+  spine labs (type @ time), and spine nanos + labs over 20 s.  The P0 build-time stat (`slow20_nano` / `slow20_lab`) shows the same thing
+  coarser.
+- **Fix** (opt-in, on in CORE_NEEDS only): `GRID.CHAIN`, `GRID.FIRST_LABS`, `EARLY_BLOCKS 1`, line_transition `VP2 = false` +
+  `SPINE_AT_VP`, lab_rules `SPINE_CON_PRIO` 143.  order_check identical for the other 7 bots.
+- **Before -> after** (6 seeds, 10 min): block 1 open 6:08 -> 4:53; first nano 56 s -> 11-13 s (block-1 nanos max 56 -> 21-38 s);
+  spine labs 8:02 / 8:30 -> 5:51 / 6:36, both vehicle labs 6/6; spine slow 80/178 (45%) -> 37/265 (14%); all slow builds by 10:00
+  83.8 -> 67.5 per game.
