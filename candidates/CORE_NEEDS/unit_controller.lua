@@ -107,7 +107,8 @@ UNIT.Install(widget, WG, {
     -- SCOUT WING (user 2026-10-30, bar_framework/scout_wing.lua): owns the scout labs' units (macro SCOUT_LAB).  Air scouts: 3 orbit just outside the enemy's
     -- buildings (the ring grows as they build out), 2 orbit our base, the rest sweep the map for stale ground and lost enemy groups; ground scouts hold posts
     -- on the axis, its flanks and our approaches.  Want 6 air + 4 ground, more with income (16 / 10 at most); every loss is rebuilt at once.  { } = its defaults.
-    SCOUT_WING = { FLEE_R = 1300, AA_MEMORY = 1800 },   -- 2026-11-19: air scouts flee enemy fighters, and ring / rover danger remembers mobile AA for 60 s
+    SCOUT_WING = { FLEE_R = 1300, AA_MEMORY = 1800, ORDERS = true },   -- NEEDS (package C, 2026-11-29): no scout labs; the wing's scouts are lab-order requests to any lab (scout_wing ORDERS)
+      -- 2026-11-19: air scouts flee enemy fighters, and ring / rover danger remembers mobile AA for 60 s
     RAID_CARRY = true,          -- user 2026-10-29 (BM_akumar6 game): a stance flip to hold never recalls a raid; every attacking unit keeps going until it dies
     -- SUPPORT (user 2026-10-31): the AA element while enemy air-to-ground units are near a raid group (mb.raidAir, CLICK_ARMY AIR_PRESSURE; vs DEFENCE_BOT's air
     -- raids died to Shurikens / Wasps): 12 Lashers (T1) or 6 flak trucks (T2) per raid group.  The three standing AA (lab AA_STANDING) stay at home.

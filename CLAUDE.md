@@ -230,6 +230,11 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 (user: "nothing should take more than 20 seconds to go up"): eco_sim `slow` per run, `compare` `slow_*` / `bt_*`, `report --slowest`;
 tracker `[TRK] build`; find_weakness `slow_builds` (tracking_log #12). Baselines: `ecosim/runs/p0_base_10` / `p0_base_20`.
 
+**2026-11-29: package C (branch `needs-labs`): no scout or rez labs in CORE_NEEDS.** Scouts and rez bots come from any lab through lab orders:
+`SCOUT_WING.ORDERS` (`wing:air` / `wing:gnd`, claimed by `LO.Origin`) and lab_rules `REZ_ORDERS` (`rez:floor`). The radar ring takes its cons from any
+lab (`RADAR_RING_ANY_LAB`). A request plans a lab only after `LO.FirstLabsReady()`, i.e. `WG.Spine.FirstLabsDone()` from package A. eco_sim: lab metal by
+8:00 4.3k -> 2.9k, income at 20:00 2.7k -> 3.0k. Notes: `knowledge/bots/needs_labs_2026-11-29.md`.
+
 **2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
 of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
 and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,
