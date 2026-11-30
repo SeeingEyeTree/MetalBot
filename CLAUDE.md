@@ -241,6 +241,11 @@ lab (`RADAR_RING_ANY_LAB`). A request plans a lab only after `LO.FirstLabsReady(
 
 **2026-11-29: package A, the spine starts on time (CORE_NEEDS, branch `needs-spine`).** slot_spine `GRID.CHAIN` (block nanos nearest-first to the standing nanos, the block in reach opens, 2 flown in if none reach) + `GRID.FIRST_LABS` (the first 2 spine labs are vehicle labs, counted from the spine's own labs, nothing else first) + `EARLY_BLOCKS 1`; line_transition `VP2 = false` + `SPINE_AT_VP`; lab_rules `SPINE_CON_PRIO`. eco_sim: block 1 6:08 -> 4:53, spine labs 8:02 / 8:30 -> 5:51 / 6:36, spine builds over 20 s 45% -> 14%; spend -2% at 10:00, -7% at 15:00 (12 seeds: the army gets lab capacity sooner). Measure: `spine_start_report.py`. Notes: `knowledge/bots/spine_start_2026-11-29.md`, tracking_log #13.
 
+**2026-11-29: package D (opener), nothing adopted.** Cons back to back stay. The army baseline's 4-6 min SHORT (18 vs 40 m/s) is
+the first vehicle lab finishing at 4:54 with ~500 BP behind it. Every con gap / hold that clears it costs 13-24% of the metal spent by 10:00. The
+vehicle-lab opener (`line_com_vp` + `EARLY_SCOUTS`) lost the 8:00 window. New opt-in macro_runtime options: `CON_HOLD_VP`, `CON_GAP_SPAN`,
+`EARLY_SCOUTS`. Notes: `knowledge/sessions/opener_pacing_2026-11-29.md`.
+
 **2026-11-27: opener study -> CORE_NEEDS cons on repeat + tandem mex / wind (uncommitted).** From G4's replay (slimegirl3) and a standalone sim
 of "1 wind, lab, cons on repeat"; checked in eco_sim on the real bot. CORE_NEEDS now queues starter-lab cons back to back (`CON_GAP` 0, no gates)
 and the line picks mex / wind by supply over pull (`LINE_WIND_RULE = "tandem"`, line_crew `WIND_RULE`): metal spent 6:00 +10%, 10:00 +35%,
