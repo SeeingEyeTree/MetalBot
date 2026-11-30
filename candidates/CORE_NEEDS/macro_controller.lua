@@ -155,6 +155,14 @@ MACRO.Install(widget, WG, {
          LANE_CON_TO_SPINE = 3,   -- user 2026-11-23: idle line cons (lane done) help the forward spine grow (slot_spine WantsBuilders)
          NC_ESTOR = { AFTER = 6, N = 1 },   -- NEEDS (user 2026-11-27): one block of 6 energy storages in the nano columns (wiggle room for a wind eco)
          NC_LINE_CONSOLIDATE = true, WIND_LATTICE = 64,   -- (WIND_LATTICE 64: the line's winds sit in 64-elmo slots -- the 48 lattice was the old mex grids')        -- NEEDS (user 2026-11-27: "Wind never seemed to consolidate"): the line's winds are consolidated / reclaimed near the unit cap
+         NC_MEASURE = true,   -- package B (2026-11-29): [NCM] rows (chain / ground / extent measures; logging only)
+         -- package B (user 2026-11-29; knowledge/bots/nanocols_chain_ground_2026-11-29.md): new nanos chain to standing ones and get their help from the
+         -- start; ground cons first (air only at T2 / walled off / no ground con free), step-back order; finished line cons go to a free pool for the
+         -- spine and the block (no HELP_LANES guard, no 3-con cap); the block's rows are checked live against the spine
+         NC_CHAIN = { HELP = 4, HANDOFF = 0.05, WAIT = true, MAX_WAIT_S = 90, PARK_GATE = 0.25 },
+         NC_GROUND = { AIR = "fallback", LIFT_R = 1500, FAIL_AIR = 2 },
+         NC_KEEP_OFF_SPINE = { PAD = 200 },
+         LINE_DONE = "pool",
          NC_UNIT_FRAC = 0.55 },        -- user 2026-11-08 ("it was building the nano col larger than the unit cap would allow"): the block's eco budget 70% -> 55% of the cap   -- user 2026-11-04: the block's mex / energy choice by look-ahead (nano_cols/plan.lua); the energy push uses the same target (no fixed 15)   -- user 2026-11-01: one T1 air lab in the block from 280 m/s: the air lift's transports (Quakers / flak trucks to their groups) and more fighters   -- user 2026-10-31: a lab block holds TWO T2 air labs; up to 10 labs, 2 more while enemy air is near a raid (raidAir), 1 more while the bank floats over 45 s of income.  T2 earlier (600 -> 400 / 450) but wind goes on until 4 fusions stand (user 2026-10-30: E stalled and metal floated; eco_sim 4 seeds: income at 18:00 2591 vs 2520, metal float at 16:00 11.5k vs 13k)
     --     -- NC_BUILD_AFTER_NANOS 3 (user 2026-10-30; eco_sim: first block 7:46 -> 7:01) -- SPAM_LAB (user 2026-10-30): a T1 bot lab + 4 nanos on the line that makes Grunts for the army groups' spam element (line_transition/spam_lab.lua; unit_controller SUPPORT)   -- REZ_LAB: a T1 bot lab on the line for the rez floor (line_transition/rez_lab.lua)        -- a T2 bot lab on the line's last slots at 600 m/s (t2bot_lab.lua): T2 bot cons for the blocks
     -- SCOUT_LAB (SCOUT WING, user 2026-10-30): an air lab (from 7:00) + a vehicle lab (at 250 m/s), 2 nanos each, past the end of lane 4, that make only scouts, rebuilt when killed (line_transition/scout_lab.lua; unit_controller SCOUT_WING)
