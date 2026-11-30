@@ -352,3 +352,25 @@ Keep it light: a measure that does not separate before from after on real runs i
 - **Before -> after** (6 seeds, 10 min): block 1 open 6:08 -> 4:53; first nano 56 s -> 11-13 s (block-1 nanos max 56 -> 21-38 s);
   spine labs 8:02 / 8:30 -> 5:51 / 6:36, both vehicle labs 6/6; spine slow 80/178 (45%) -> 37/265 (14%); all slow builds by 10:00
   83.8 -> 67.5 per game.
+
+## 15. Block nanos were built alone, and finished line cons guarded other lanes for ever (2026-11-29, CORE_NEEDS clean-up package B)
+
+- **Problem.** Nano-column nanos took 40-100 s although standing nanos were often 48-192 away; every block session before T2 used an air
+  con; a line con whose lane was done guarded another lane (HELP_LANES) for the rest of the game, at most 3 went to the spine; the block
+  grew past its predicted length into the spine's offshoots.
+- **Root causes.**
+  - `blueprint_placer` hands a frame to nanos only at `NC_HANDOFF` (30% progress) and only with 3 nanos in range; the block's focus
+    (`nano_cols/nanos.lua`) covered mex / wind / fusion / lab frames, never nano frames, and every in-reach nano was held at FOCUS by an eco
+    frame.  So a lone air con (BP 55) built ~30% of each nano (~29 s) and often all of it (~96 s).
+  - `CB.AddJob` without `kind` = air only (`con_broker` `Fits`).
+  - `line_crew` HELP_LANES; `lane_air_lab` `LANE_CON_TO_SPINE` cap 3.
+  - `MakeRowOK` cached a row's "yes" from before the spine's offshoots came; `nc.extent` assumed every column was built.
+- **Measure** (`nc_measure.py <run dirs>`, needs `LT_CFG NC_MEASURE`: `[NCM]` rows + `[LAL] pool` rows): block-strip slow builds / slow
+  nanos / nano median, nano rows whose first nano had a nano in reach, T1 sessions by air / ground, pool idle seconds, block rows past the
+  extent and block centres within 200 of a spine block.  `eco_sim.py compare` `slow_*` (P0) for the whole base.
+- **Before -> after** (6 seeds; before = CORE_NEEDS + NC_MEASURE only, `b_meas_10` / `b_meas_20`; after `nanocols_10` / `nanocols_20`):
+  - block slow builds 10 min 51.5 -> 25.5, 20 min 382.5 -> 185; block slow nanos 18.5 -> 7.5 and 124.5 -> 38.
+  - first nano in reach 125 of 158 rows -> every row.
+  - past extent / near spine at 20:00: 10 / 8 -> 0 / 0.
+  - whole-base slow builds (`compare` vs `p0_base_20`, `slow_all` per 2-min window): 8-10 68 -> 30, 10-12 90 -> 74, 12-14 96 -> 68, 14-16 95 -> 59.
+  - T1 ground sessions 0 -> 2.5 (10 min) / 9.5 (20 min); air T1 sessions 49 -> 30 / 53.5 (the air fallback still does most: see the note).

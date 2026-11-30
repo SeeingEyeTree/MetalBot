@@ -229,6 +229,10 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 `knowledge/plans/needs_cleanup_2026-11-29.md`). P0 (done): the BUILD-TIME stat -- creation -> finished per category, over 20 s = slow
 (user: "nothing should take more than 20 seconds to go up"): eco_sim `slow` per run, `compare` `slow_*` / `bt_*`, `report --slowest`;
 tracker `[TRK] build`; find_weakness `slow_builds` (tracking_log #12). Baselines: `ecosim/runs/p0_base_10` / `p0_base_20`.
+Package B (branch `needs-nanocols`): CORE_NEEDS LT_CFG `NC_CHAIN` (block nanos chained and helped from the first second at `PRIO.CHAIN`, a
+park gate on new rows), `NC_GROUND` (ground cons first, step-back order, far ones flown), `LINE_DONE = "pool"` (lane-done line cons -> free
+ground cons for the spine and the block), `NC_KEEP_OFF_SPINE`, `NC_MEASURE` + `nc_measure.py`. Block slow builds at 20 min 382 -> 185; spend
+-3% at 10:00, +7% at 14:00 (`knowledge/bots/nanocols_chain_ground_2026-11-29.md`, tracking_log #13).
 
 **2026-11-29: package C (branch `needs-labs`): no scout or rez labs in CORE_NEEDS.** Scouts and rez bots come from any lab through lab orders:
 `SCOUT_WING.ORDERS` (`wing:air` / `wing:gnd`, claimed by `LO.Origin`) and lab_rules `REZ_ORDERS` (`rez:floor`). The radar ring takes its cons from any
