@@ -59,6 +59,7 @@ LAB.Install(widget, WG, {
     -- user 2026-11-01 (the "spine API"): support elements are ordered through bar_framework/lab_orders.lua at the high tier (ahead of the stance loop, paused while a raid
     -- group is at the spine) instead of group-support / support-rush; PENDING_FIRST: an "ahead" want is not asked for a pick while its lab's pending gate is shut
     SUPPORT_ORDERS = true, PENDING_FIRST = true,
+    REZ_ORDERS = "normal",       -- NEEDS (package C, 2026-11-29): no rez lab; the rez room is a lab-order request "rez:floor" (lab_rules REZ_ORDERS)
     -- user 2026-11-08: air on demand.  A T1 air lab joins the spine (after the first two vehicle plants) once the fighter / Shuriken floor has been short for 20 s;
     -- Shurikens / Wasps also answer covered ground threats (cover_defence pushes them out, which is not a raid), as DEFENCE_BOT did
     SPINE_AIR_LAB = true, COVER_AIR_RAID = true,

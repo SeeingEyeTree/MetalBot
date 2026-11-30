@@ -322,3 +322,14 @@ Keep it light: a measure that does not separate before from after on real runs i
 - **Baseline** (CORE_NEEDS, eco_sim 6 seeds, `ecosim/runs/p0_base_20`): 450-523 slow builds per 20-min game, 11-13 by 6:00.
   Seed 1 by category: nano 180 (41k metal), mex 107, fusion 66 (238k metal half-built), army 58, wind 48, con 23, moho 18, lab 15.
   `army_baseline.py`: SHORT at 6:00 (0.45) and 16-20:00.
+
+## 13. Three labs that only make scouts or rez bots (2026-11-29, CORE_NEEDS clean-up package C)
+
+- **Problem.** CORE_NEEDS built a scout air lab, a scout vehicle lab (2 nanos each, past lane 4) and a rez lab on the line between 5:50 and
+  7:20, while the spine's labs already make corfink, corfav and cornecro.
+- **Root cause.** The scout wing could only claim scouts by builder id (`WG.ScoutLabs`). The rez floor had its own lab (`REZ_LAB`). Neither
+  could ask the spine (lab_orders) for units.
+- **Measure.** Metal in finished labs by 8:00, from eco_sim `finished` events with `cat == "lab"` (no new tool): labs that are not spine,
+  line or nano-column labs should cost 0.
+- **Before -> after** (6 seeds, `p0_base_10` -> `c_10`): 4,255 -> 2,870 metal in labs by 8:00; labs standing at 8:00 8 -> 5.
+  The wing reaches the same strength by 9:00-9:30. Metal used at 10:00 580 -> 619 m/s.
