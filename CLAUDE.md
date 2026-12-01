@@ -12,6 +12,17 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 - `deploy.ps1` and `eco_sim.py` default to it; `CORE_v5_HUMAN` is regenerated from it.
 - The entries below for CORE_v4 / CORE_T1G are history.
 
+**2026-11-30: `candidates/CORE_v5_NEEDS` -- CORE_v5 ordering its units through the needs system (set-up only; work continues in a new session).**
+- User: "all this is doing is changing the API that you use to order units from the spine."  CORE_v5's config with `NEEDS` + machine
+  `needs_share` instead of the `t1_air` stances; everything else is v5's (opener, heavy push, anchors, fighter screen, sink ...).
+- One part at a time: **no bombing** (`NEEDS.PORTFOLIO.BOMB = false`, unit `BOMB_RUN = false`); **no unit restrictions** (no `UNIT_ALLOW`);
+  **Pounders from v5's lab `PUSH` want only**, owned by heavy_push (`PORTFOLIO.HEAVY = false`); the guard as v5's `GUARDS` ran it
+  (`NEEDS.GUARD = { ECO = false, AIR = false }`).  New opt-in options: portfolio `HEAVY` / `BOMB`, needs `GUARD` as a table.
+- eco_sim seed 1 (20 min, no vacuum): 0 Lua errors; mass Incisors -> Brutes (met ~13:30) -> Reapers by 18:00; 30 Pounders; no
+  Whirlwinds from the needs (the endgame's `hunt-bomber` still makes a few when nothing is found, as in v5).  Not yet in a real game.
+- Open for that session: the opener (user: change it a little), the Dragons (v5's `SINK` and the needs ladder's dragon class can both
+  build them late), the bombing back in as its own part.
+
 **2026-11-30: the simplification pass -- live bots, frozen bots, dead code out.** Notes: `knowledge/sessions/simplify_2026-11-30.md`.
 - **Live bots (`candidates/`):** CORE_T1G and its variants (BLITZ, HUMAN, CLOAK, NEEDS), CORE_v5 (= CORE_T1G_AIR) and CORE_v5_HUMAN. The
   framework only has to serve these; 50 older bots went to `archive/candidates/` (user: "I don't care too much about old bots").
