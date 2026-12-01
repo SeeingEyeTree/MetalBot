@@ -48,38 +48,8 @@ $files = @(
     "human_control_logger.lua",
     "stance_panel.lua",
     "human_panel.lua",
-    "ledger_logger.lua",
-    "bar_framework\escape_guard.lua",
-    "bar_framework\nano_broker.lua",
-    "bar_framework\resource_utils.lua",
-    "bar_framework\unit_query.lua",
-    "bar_framework\threat_map.lua",
-    "bar_framework\army_broker.lua",
-    "bar_framework\scout_plan.lua",
-    "bar_framework\map_model.lua",
-    "bar_framework\threat_log.lua",
-    "bar_framework\enemy_intel.lua",
-    "bar_framework\recon_plan.lua",
-    "bar_framework\raid_group.lua",
-    "bar_framework\rez_crew.lua",
-    "bar_framework\endgame.lua",
-    "bar_framework\defense_crew.lua",
-    "bar_framework\commander_guard.lua",
-    "bar_framework\line_crew.lua",
-    "bar_framework\line_transition.lua",
-    "bar_framework\spine.lua",
-    "bar_framework\line_fight.lua",
-    "bar_framework\click_army.lua",
-    "bar_framework\scout_lanes.lua",
-    "bar_framework\scout_rings.lua",
-    "bar_framework\scout_net.lua",
-    "bar_framework\slow_front.lua",
-    "bar_framework\air_wing.lua",
-    "bar_framework\spend_governor.lua",
-    "bar_framework\stance_loader.lua",
-    "bar_framework\phase_plan.lua",
-    "bar_framework\bomb_run.lua",
-    "bar_framework\lab_recycler.lua"
+    "ledger_logger.lua"
+    # (bar_framework\ is copied whole below, so its modules are not listed here -- 2026-11-30)
     # (stances\ is copied whole below; the old per-file list named T1_defense / T2_defense / Late_game, which no longer exist -- 2026-11-22)
 )
 
@@ -115,6 +85,20 @@ foreach ($dir in @("bar_framework", "stances", "machines", "tools", "blueprints\
         Copy-Item $_.FullName $target -Force
     }
     Write-Host "Copied $dir\ (all .lua)"
+}
+
+# A frozen bot (freeze_bot.py, frozen\<NAME>\) brings its own framework / stances / machines / tools / blueprints: its paths name
+# LuaUI/Widgets/frozen/<NAME>/..., so its folder goes there too.
+if ((Split-Path (Split-Path $botDir -Parent) -Leaf) -eq "frozen") {
+    $fname = Split-Path $botDir -Leaf
+    $broot = (Resolve-Path $botDir).Path
+    Get-ChildItem $broot -Recurse -Filter *.lua | Where-Object { $_.DirectoryName -ne $broot } | ForEach-Object {
+        $rel = $_.FullName.Substring($broot.Length).TrimStart('\')
+        $target = Join-Path $dst (Join-Path "frozen\$fname" $rel)
+        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+        Copy-Item $_.FullName $target -Force
+    }
+    Write-Host "Copied frozen\$fname\ (its own framework)"
 }
 
 foreach ($f in @("macro_controller.lua", "lab_controller.lua", "unit_controller.lua")) {

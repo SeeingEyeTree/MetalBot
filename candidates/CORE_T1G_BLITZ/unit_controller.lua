@@ -43,15 +43,6 @@ UNIT.Install(widget, WG, {
         -- T1G (user 2026-11-23: "fill them in as far from the labs first ... use air trans to get them there as fast as possible")
         WALL_FILL = "far", WALL = { LIFT_POUNDERS = true, LIFT_R = 1500, RESERVE = 1e6 } },   -- RESERVE: no Pounder is reclaimed; extras thicken the walls (the stances make many)   -- (2026-11-23: off -- in eco_sim it ordered 437 Pounders, the walls never filled, and the army want starved)   -- user 2026-11-23: the forward spine and the nano columns are areas (walls, air, the macro's defence interrupts); FAR_AIR: a raid on the nano columns the ground cannot reach in time -> air   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
       -- (ARMY = { GROUP_NEAR_R = 2000 }, raid-group units near our eco borrowed too, was tried 2026-11-19: ledger 1.04, the borrowed army traded 0.81 -- off)   -- 2026-11-19 FORT_R: a threat next to enemy armed static is held off out of its reach, not charged
-    -- PROXY_ARMY (user 2026-11-08, the proxy base): when the macro side picks a proxy spot, 2 raid groups stop raiding and take it (clear scouts, hold a
-    -- line in front of it); the nanos are flown in once they hold it.  area_defence then defends the spot as an area of its own (its own walls, a third of the air).
-    -- Once 6 T2 defences stand there and its threats have been covered for 2 minutes, the groups raid again from there.
-    PROXY_ARMY = false,   -- user 2026-11-21: proxy off by default (in every game vs people it was useless or lost the game; knowledge/sessions/human_games_2026-11-21.md)
-    -- was: PROXY_ARMY = { GROUPS = 2, RELEASE_STATIC = 6 },      -- (GROUPS is not used with CLICK_ARMY.PROXY_FROM_NEW: the proxy group is new units, not raid groups)
-    -- LRPC (user 2026-11-08): the proxy's Basilisks shoot shields, then build power, fusions / AFUS, labs; kills out of sight are confirmed by the wreck
-    -- or the radar dot (bar_framework/lrpc_fire.lua, kill_confirm.lua).
-    LRPC = false,   -- only the proxy builds Basilisks (proxy off, user 2026-11-21)
-    -- was: LRPC = {},
       -- THREAT_HOME (user 2026-10-29): under_attack / the con hold count only threats near the eco, scouts at 0.1   -- OUR_HALF (user 2026-10-28): an enemy seen on our side of the map is an intruder; HOME_R is from the eco footprint
     HOME_DEFENCE = { R = 700, SLACK = 150, POST_R = 550, LEASH = 250, GROUP_UNDER = 6, EARLY_UNTIL = 0, EARLY_MAX = 0 },
     -- HOME_FIGHTER_SHARE / MIN (user 2026-10-31): fighters were half at home guard, the rest at the stage 12% out -- a quarter (at least 2) stays home, the rest wait forward (CLICK_ARMY FIGHTER_*)

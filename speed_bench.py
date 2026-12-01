@@ -18,7 +18,7 @@ minute 14 (the same code gave both: bench_s05a / s05b; later code reproduced eac
 is cumulative, so a run that equals ANY baseline run at a minute decided identically up to it; a difference only means "run it
 again" before blaming the change.  Branch digests here: m14 3537502208 / 664305664, m15 431226880 / 1650327552.
 Cause (likely): pairs() over tables keyed by tables iterates in memory-address order, so a change in what the Lua allocates
-(even a profiler sub-tag) can move a digest.  Treat digests as evidence; order_check.py (eco_sim) is the strict test.
+(even a profiler sub-tag) can move a digest.  Treat digests as evidence; the eco_sim order dump (ECOSIM_ORDER_DUMP) is the strict test.
 """
 import argparse, os, re, shutil, sys, tempfile
 from pathlib import Path

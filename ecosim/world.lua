@@ -105,6 +105,7 @@ local function BuilderClass(u)
     if not d.canMove then return (d.customParams and tonumber(d.customParams.techlevel or 1) or 1) >= 2 and "nano2" or "nano" end
     if d.customParams and d.customParams.iscommander then return "com" end
     local tl = d.customParams and tonumber(d.customParams.techlevel or 1) or 1
+    if d.canFly then return (tl >= 2 and "air2" or "air1") end      -- 2026-11-30: air cons apart from ground cons (air-con utilisation check)
     return (tl >= 2 and "con2" or "con1")
 end
 

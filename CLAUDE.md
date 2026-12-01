@@ -12,6 +12,19 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 - `deploy.ps1` and `eco_sim.py` default to it; `CORE_v5_HUMAN` is regenerated from it.
 - The entries below for CORE_v4 / CORE_T1G are history.
 
+**2026-11-30: the simplification pass -- live bots, frozen bots, dead code out.** Notes: `knowledge/sessions/simplify_2026-11-30.md`.
+- **Live bots (`candidates/`):** CORE_T1G and its variants (BLITZ, HUMAN, CLOAK, NEEDS), CORE_v5 (= CORE_T1G_AIR) and CORE_v5_HUMAN. The
+  framework only has to serve these; 50 older bots went to `archive/candidates/` (user: "I don't care too much about old bots").
+- **Frozen bots (`frozen/<NAME>/`, `python freeze_bot.py <bot> [--name N]`):** the controllers plus their OWN copy of bar_framework, stances,
+  machines, tools and blueprints (paths rewritten to `LuaUI/Widgets/frozen/<NAME>/...`), so framework changes never touch them. Run them
+  like any bot (`--bot2 frozen/CORE_v5_1125`, `eco_sim.py run --bot frozen/...`, `deploy.ps1 -Bot frozen\...`). Frozen: CORE_NEEDS (kept as
+  a reference), CORE_1121, CORE_v5_1125. To change a frozen bot, freeze a new one. `.ignore` keeps `frozen/` out of searches.
+- **Removed from the framework** (no live bot used them; ~9.2k lines, 63.3k -> 55.4k): the proxy base, LRPC fire and its sink-lift convoys,
+  the maneuver / perimeter army (with the raid squad / sections and RAID_CARRY, which only acted inside it), cover_defence, the second spine, the
+  old cell spine (`spine_geom.lua` keeps its 3 geometry helpers), slow_front, line_fight, raid_group, scout_plan, recon_plan, scout_rings,
+  eco_planner, resource_utils. Each batch: identical eco_sim order streams for the live bots (5 games) and the test suites.
+- **`order_check.py` is gone** (user: "a waste of time"); the eco_sim order dump it wrapped is still there (`ECOSIM_ORDER_DUMP=<file>`).
+
 **2026-11-30: the heavy push (CORE_v5).** heavy_push.lua options, all on in CORE_v5 (`HEAVY_PUSH`):
 - **One group** that new Pounders widen (`ONE_GROUP`), launched with its support ready (`LAUNCH`: 3 Pounders + 6 rez bots + Lashers, or 75 s).
 - **Orders:** MOVE through empty ground, FIGHT near threat or the target (`MOVE_CLEAR`).
@@ -343,8 +356,7 @@ history came along (`git subtree split`). The split changed no order: `order_che
   1. `cd bar_framework`, then `git checkout main`. A submodule update leaves it on a detached HEAD.
   2. Edit, commit and push there.
   3. In MetalBot, `git add bar_framework` and commit: that moves MetalBot's pointer to the new framework commit.
-- **Pinning:** each bot repo pins one framework commit. MetalBot's frozen opponents (CORE_v4_proxy, CORE_v4_base, ...) run on that
-  same commit.
+- **Pinning:** each bot repo pins one framework commit. Frozen opponents (`frozen/`, 2026-11-30) carry their own framework copy instead.
 - **What stays in MetalBot:** stances, machines, tools, blueprints and all the Python tooling (harness, eco_sim, arena, tests).
 
 ## Bot structure
@@ -427,9 +439,9 @@ are in `knowledge/sessions/claude_md_history_2026-10-14.md`, word for word; the 
 - **Cross-widget state:** `WG.*` channels and the `WG.MetalBot` fields are documented in `bar_framework/WG_CHANNELS.md`; read them through
   `game_state.lua` where you can.
 - **Tests:** `python tests/run_tests.py` runs every suite in parallel (see `tests/LUA_TESTING.md`); run it before and after a refactor.
-- **Checking a refactor (2026-10-16): `python order_check.py save` / `check`** runs four eco_sim games (STANCE_ECO2, RAID_BOT, DRAGON_ECO, a vacuum one;
-  ~1 min in parallel) with `ECOSIM_ORDER_DUMP` and diffs every order of every game against a saved baseline (the sim uses a fixed `pairs` order in
-  that mode, so identical code gives identical streams).  `tests/check_lua_unbound.py <dir>` finds a name a split-out module uses without binding.
+- **Checking a refactor:** run the live bots in eco_sim with `ECOSIM_ORDER_DUMP=<file>` before and after and diff the files (the sim uses a fixed
+  `pairs` order in that mode, so identical code gives identical streams; `order_check.py`, which wrapped this for old bots, was removed 2026-11-30).
+  eco_sim has no fights, so army-only code needs a real game too.  `tests/check_lua_unbound.py <dir>` finds a name a split-out module uses without binding.
   `line_transition.lua` was split into `bar_framework/line_transition/*.lua` this way (316k orders identical).
 - **Checking a refactor (older method):** run the same stub scenario through the old and the new controller with `Spring.GiveOrderToUnit` wrapped to print every
   order, and diff the order streams (`tests/test_raid_bot.lua` was the scenario, removed 2026-11-22; seed `math.randomseed`; sort the lines if the scenario's `pairs`
@@ -807,7 +819,8 @@ MetalBot/
   INACTIVE_BOT/        — builds nothing: the opponent for pure-economy runs
   RAIDER_BOT/          — exploiter: air raid (bombers) on an early timer
   GROUND_RAIDER_BOT/   — exploiter: ground raid (Incisors + fighter escort) on an early timer
-  candidates/          — bots under test; LINE_CLICK_v16 is the main one (each folder: macro/lab/unit_controller.lua)
+  candidates/          — the live bots: CORE_T1G family + CORE_v5 (each folder: macro/lab/unit_controller.lua)
+  frozen/              — frozen bots, each with its own framework copy (freeze_bot.py)
   blueprint_placer.lua — shared helper (distributed build orders, mex grid expansion)
   bar_framework/       — shared modules loaded via VFS.Include; bar_framework/README.md says what each does
   tests/               — plain-Lua tests: spring_stub.lua + test_*.lua (tests/LUA_TESTING.md)

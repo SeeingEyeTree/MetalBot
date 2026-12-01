@@ -5,7 +5,7 @@
 -- t1g_* stances; bombers fly by the goal's bomb plan, the mass army by click_army's goal focus.  Notes: knowledge/sessions/t1_goals_2026-11-23.md.
 -- Everything else is CORE_v4's config (copied 2026-11-23); the T1-scope changes are marked "T1G".
 -- macro_controller.lua -- CORE_v4 (user 2026-10-30): CORE_ROWS_ECO's army (machine, stances, unit settings: "just use core rows stuff") and the scout wing, with the nano-column block instead of the mex grids
--- (line_transition/nano_cols, knowledge/bots/nano_cols_2026-10-30.md): NANO_COLS on, SECOND_SPINE off (it competes with the block for the away side).
+-- (line_transition/nano_cols, knowledge/bots/nano_cols_2026-10-30.md): NANO_COLS on.
 -- Every other key is CORE_ROWS_ECO's; the block's options (ferry, recovery, T2 con lab, parking ...) are the framework defaults (LT.CFG NC_*).
 -- (CORE_ROWS_ECO header follows)
 -- Same bot as RAID_BOT (stances raid_open -> hold -> raid_late), with the macro and lab rules moved into the framework
@@ -49,14 +49,6 @@ MACRO.Install(widget, WG, {
     SINK_UNIT   = "corcrwh",       -- the sink unit: a Dragon (the framework default, named here so it is visible)
     -- user 2026-10-26 (slimegirl game): nothing is known about the enemy at first, so the army share is 35% (SHARE.unscouted) and the units hold at home;
     -- once the enemy is located, game_plan's `scout` rule picks raid_open (weak enemy army) or stays on hold (strong), see strategy_hooks.game_plan
-    -- PROXY (user 2026-11-08, proof of concept; bar_framework/proxy_base.lua): when the raids trade badly, a forward base 4k from the enemy's build power near a
-    -- map edge -- an air con builds a vehicle plant, the sink's lift flies 4 nanos in, area_defence holds it.  FORCE_FRAME = the test (8:00 whatever the trade):
-    -- remove it to start only on bad trades.
-    -- user 2026-11-08 (second version): two raid groups take the spot first (unit side PROXY_ARMY), then 8 nanos come in one escorted wave (CONVOY), and the
-    -- CREW (proxy/crew.lua: the air con + 4 T1 cons from the proxy lab) builds nanos, Twin Guards, Thistles and a T2 lab; the labs make Pounders / Tzars.
-    -- (GROUND_CON: the lab's builder is a spine ground con flown in with the convoy, under its escort; the air con only if none can be lifted)
-    PROXY = false,   -- user 2026-11-21: proxy off by default (in every game vs people it was useless or lost the game; knowledge/sessions/human_games_2026-11-21.md)
-    -- was: PROXY = { FORCE_FRAME = 8 * 60 * 30, NANOS = 8, CONVOY = true, BEACH = true, CREW = {}, GROUND_CON = true, GROUND_CONS = 3, SCOUTS = 0, BEACH_WAIT_S = 240 },   -- (SCOUTS 0: the Condor waves never showed in a real game; the proxy's air lab scouts instead)   -- (SCOUTS: Condors for the guns' targets, 2026-11-08)
     -- CAP_MODE (user 2026-11-08, bar_framework/cap_mode.lua): at 90% of the cap T1 eco is reclaimed (self-destructed where no nano reaches) to keep 200
     -- slots free for Dragons and the proxy; the labs build only Dragons, air scouts, Demons, Behemoths and cons; the unit side culls fighters, Wasps,
     -- Shurikens and T1 army and sends everything else at the enemy.
@@ -103,7 +95,6 @@ MACRO.Install(widget, WG, {
         -- user 2026-10-27 (replay): the lab was late and the bank floated -- from 5:00 it goes down as soon as the metal bank floats (AIR_LAB_FLOAT), 7:00 at the latest
         EARLIEST_FRAME = 150 * 60, LATEST_FRAME = 210 * 60, AIR_LAB_FLOAT = true, AIR_LAB_INCOME = 110, GOV_AIR_LAB_MAX = 600,   -- mirror 2026-10-27: the army share kept the bank ~0 until 7:15, so the bank test never passed; income 110 m/s is reached ~5:30; the governor may hold the lab 20 s at most
         NANO_COLS = true,      -- user 2026-10-30: the nano-column block replaces the mex grids (eco_sim: income doubling 1.71 min vs 2.52 for the grids)
-        SECOND_SPINE = false,  -- (CORE_ROWS_ECO: true) off with the block: both want the away side.  user 2026-10-27: build power in two places -- line cons that finish a lane start a second spine (line_transition/spine2.lua), so losing one is not fatal
         SPINE_EARLY = true,    -- the spine (and with it the labs' army want) starts when the vehicle plant has a site, not with the first grid: the army starts at 4:00, the air lab at 5:30.  (These four options sat inside the comment above until 2026-10-27 and were never applied.)
         NANO_FIRST = 2, GRID_REACH = true, GRID_REACH_WAIT = 1800,    -- a new grid opens only when a finished nano reaches one of its nano spots (replaces the bridge nano); after 60 s of waiting it opens anyway (eco_sim rows6.json: no wait limit 1722 m/s at 18:00, 60 s 2858, 20 s 2774, gate off 2890)
         GRID_BRIDGE = false,   -- every grid starts with 2 chained nanos; a grid out of reach of a nano gets a bridge nano from its neighbour first (user 2026-10-26)

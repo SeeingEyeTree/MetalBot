@@ -1,0 +1,2 @@
+# ripgrep / editor search: skip the frozen bots' framework snapshots (freeze_bot.py); git still tracks them
+frozen/

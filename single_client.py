@@ -652,6 +652,8 @@ def setup(write_dir: Path, bot_files: "tuple[list, list]", game_end_target: int,
     dump_src = bt.REPO_DIR / "metalbot_state_dump.lua"   # defs + per-minute unit snapshots for eco_sim.py
     dump = dump_src.read_text(encoding="utf-8") if dump_src.exists() else None
     bt.copy_shared_deps(widgets_dir, skip)
+    for team in (0, 1):
+        bt.copy_frozen(widgets_dir, bot_files[team])     # frozen/<NAME> bots bring their own framework (freeze_bot.py)
 
     for team in (0, 1):
         suffix = f"T{team}"

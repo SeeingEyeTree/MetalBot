@@ -22,7 +22,7 @@ local function check(cond, what)
 end
 
 local SS = VFS.Include("LuaUI/Widgets/bar_framework/slot_spine.lua")
-local SP = VFS.Include("LuaUI/Widgets/bar_framework/spine.lua")
+local SP = VFS.Include("LuaUI/Widgets/bar_framework/spine_geom.lua")
 local BLOCK = VFS.Include("LuaUI/Widgets/blueprints/general/NanoBlock.lua")
 local function Id(n) return UnitDefNames[n].id end
 

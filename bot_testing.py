@@ -772,6 +772,24 @@ def copy_shared_deps(widgets_dir: Path, skip: set) -> None:
             flag.unlink()
 
 
+def copy_frozen(widgets_dir: Path, bot_files: list) -> None:
+    """A frozen bot (freeze_bot.py: frozen/<NAME>/) brings its own framework / stances / machines / tools / blueprints, which its
+    paths name as LuaUI/Widgets/frozen/<NAME>/...: copy the folder there."""
+    if not bot_files:
+        return
+    bot_dir = Path(bot_files[0]).resolve().parent
+    frozen_root = (REPO_DIR / "frozen").resolve()
+    if bot_dir.parent != frozen_root:
+        return
+    dst = widgets_dir / "frozen" / bot_dir.name
+    for lua_file in bot_dir.rglob("*.lua"):
+        if lua_file.parent == bot_dir:
+            continue                      # the controllers go in flat, as for any bot
+        out = dst / lua_file.relative_to(bot_dir)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(lua_file.read_bytes())
+
+
 def setup_player(write_dir: Path, bot_files: list, team_id: int, suffix: str,
                  include_stats: bool, game_end_target: int, do_selfd: bool,
                  spring_data: str, end_frame: int = END_FRAME,
@@ -846,6 +864,7 @@ def setup_player(write_dir: Path, bot_files: list, team_id: int, suffix: str,
             active.append("State Dump")
 
     copy_shared_deps(widgets_dir, skip)
+    copy_frozen(widgets_dir, bot_files)
 
     for lua_file in bot_files:
         content    = lua_file.read_text(encoding="utf-8")
