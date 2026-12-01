@@ -12,6 +12,17 @@ raid opener, a T1 bomber timing attack, an eco burst, then T2 air (entry below; 
 - `deploy.ps1` and `eco_sim.py` default to it; `CORE_v5_HUMAN` is regenerated from it.
 - The entries below for CORE_v4 / CORE_T1G are history.
 
+**2026-11-30: the heavy push (CORE_v5).** heavy_push.lua options, all on in CORE_v5 (`HEAVY_PUSH`):
+- **One group** that new Pounders widen (`ONE_GROUP`), launched with its support ready (`LAUNCH`: 3 Pounders + 6 rez bots + Lashers, or 75 s).
+- **Orders:** MOVE through empty ground, FIGHT near threat or the target (`MOVE_CLEAR`).
+- **Targets:** the nearest group of enemy buildings, biased to labs and the commander (`TARGET = "cluster"`, `CMD_BIAS`).
+- **Support:** Lashers 1 per 3 (`AA`); rez bots as focused jobs, 72 clear of the Pounders, escort 1 per 2 Pounders (`REZ`).
+- **Supply:** forward bot labs from the spine (`LABS_PER` -> `slot_spine.SetLabMin`); no Thug share (`UNIT_SWAP = { corthud = false }`).
+- **Elsewhere:** raids avoid the push (click_army `PUSH_AVOID`); anchors in CORE_v5 (macro `GUARDS`).
+- **Measure:** `[PUSH] health` rows (tracking_log #16).
+- **Harness:** real games default to close spawns (both at the front of their boxes).
+- **Notes:** `knowledge/bots/heavy_push_2026-11-30.md`.
+
 **2026-10-31: `candidates/CORE_v4` is the main bot and beats CORE_ROWS_ECO** (2 of 2 at default spawns, 4 of 4 at close spawns; commits 7ddbf57, 7f31a42). It is CORE_ROWS_ECO's ARMY (machine `rows_eco_legacy`, `legacy/` stances, ROWS's unit settings; no support elements, no spam lab) on CORE_v4's economy (nano-column block), plus: **cover defence** (`bar_framework/cover_defence.lua`, raid_response `COVER`: every enemy ground group on our side, radar dots included, gets defenders worth 1.2x it on a line in front of the eco it can reach, pushed out / cutting it off / chasing it; **MOVE orders only** -- FIGHT and ATTACK let raiders walk past; no raid launches while a threat is uncovered), the **radar ring** (`line_transition/radar_ring.lua`, `RADAR_RING`: 2 bot cons at ~5:50 build 6 radar towers round the base) and the **scout wing** (`scout_wing.lua`; ground posts past radar cover). Measure eco loss as FINISHED buildings lost (state_dump snapshot diffs; the tracker's `lost_*eco*` was fixed 2026-10-31); `[IDLE]` is not "standing still". Notes: `knowledge/bots/cover_defence_2026-10-31.md`, `knowledge/bots/scout_wing_2026-10-30.md`.
 
 **2026-10-31 (air, same day): CORE_v4 answers enemy air.** `click_army` `AIR_PRESSURE` (`mb.raidAir`, signal `raid_air`) = enemy air-to-ground units (`EI.AirGroundNear`) near a raid group; while it is on, the `aa` support element (unit_controller `SUPPORT`, `when_air`) builds 12 Lashers / 6 flak trucks per raid group, the next raid group waits for half of them (`launchGate`, 150 s at most), `AIR_PRESSURE_FIGHTERS` and `NC_T2_LAB_AIR_EXTRA` add fighters and T2 air labs. The labs are forced to build what a held group waits on (`support-rush`, `mb.supportHold`; the stall fixes are not yet seen in a real game). Fighters wait forward (`FIGHTER_IDLE_FRAC` 0.5, `FIGHTER_POST_BACK` 1500, `FIGHTER_RESPOND`). A nano-col lab block now holds TWO T2 air labs (`NC_T2_LABS_MAX` counts labs, `NC_T2_LAB_FLOAT_S`). Notes: `knowledge/bots/air_support_2026-10-31.md`.
@@ -310,7 +321,7 @@ LINE_CLICK: a regression check, not a strength measure); `ab_test.py --end-minut
 
 **Defaults changed 2026-10-12:** (1) **phi (bot_score.py v4) decides the end-of-match winner** (`winner_method` "phi"); it counts a side's economy only to the
 extent it can be protected/spent (a side with <5% of the enemy's army keeps none). The legacy `army_mv + 60 x income` is still printed ("Legacy end score")
-and kept in `draw_score`. `ab_test.py --metric` defaults to phi. See `knowledge/scoring.md` (v4). (2) **Start positions default to `2400,1904;9888,10384`** (2026-10-30: now `2816,1904;9472,10384`, see the top)
+and kept in `draw_score`. `ab_test.py --metric` defaults to phi. See `knowledge/scoring.md` (v4). (2) **Start positions default to `2400,1904;9888,10384`** (2026-10-30: now `2816,1904;9472,10384`, see the top; **2026-11-30: real games default to `close` = `3058,6431;9230,5857`, both at the front of their start boxes (team 0 was 1932,6082, 1.1k short); the corner spawns are `far`; eco_sim keeps the corner spawns**)
 (corner starts moved ~2.2 mex grids in); `METALBOT_STARTPOS="x0,z0;x1,z1"` overrides, `close` = close positions, the paintkid replay's spawns (~7.3k apart; the old name `paintkid` still works), `map` = the
 map's own starts. (3) **Line rotation defaults to rot 3 (west half) / rot 1 (east half)** (`LC.FORCE_ROT` in line_crew.lua; the global `LC_FORCE_ROT = false`
 before loading restores the old rule; tests for the old geometry set it).
@@ -717,6 +728,9 @@ effect ≈ 15–20%; anything smaller is not measurable here at any frame.** A *
 Use `python checkpoint_map.py <abtest-temp-dir>` to chart signal against noise per frame when
 a result is ambiguous.
 
+- **Cut stats where the game is clearly won (user 2026-11-30).** Trades and kills after that point are a winner killing undefended
+  things; quote the [DTH] / trade numbers from the minute before the turn (phi lopsided, the enemy's army or defence gone), and say where
+  the cut is. How a side gets to the winning state is what matters.
 - **Army metal value at frame 18000** (10 game-minutes) is the metric, not units built. Slot 0
   saturated the old ~2000 unit cap in a 300s match (the cap is now 5000), so end-of-match numbers can't tell two
   competent bots apart.

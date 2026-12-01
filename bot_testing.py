@@ -987,19 +987,33 @@ def _ai_block(ai: "dict | None", name1: str) -> str:
 
 # Default spawns (2026-10-30): the corner starts ~400 elmos further in than 2026-10-12's "2400,1904;9888,10384", so CORE_v4's nano-column
 # block (3 nano columns, 1712 elmos) fits beside the line on the away side (line_transition/nano_cols; eco_sim ecosim/physics.lua START matches).
-# METALBOT_STARTPOS="x0,z0;x1,z1" overrides; "close" = close positions (the old "paintkid" preset: the paintkid replay's spawns, ~7.3k apart); "map" = the map's own.
-DEFAULT_STARTPOS = "2816,1904;9472,10384"
+# METALBOT_STARTPOS="x0,z0;x1,z1" overrides; "close" = close positions; "far" = the corner spawns above; "map" = the map's own.
+# 2026-11-30 (user: "Have the bots spawn in close positions.  Also make that the default for testing ... one side does not spawn as far forward as it
+# can.  The far positions is not very useful for testing"): the default is "close".  The old close preset (the paintkid replay's spawns,
+# "1932,6082;9230,5857") had team 1 at the front of its start box (x 9230, the box starts at 9216) but team 0 1126 elmos short of its own
+# (x 1932, the box ends at 3072).  Team 0 is now team 1's point mirror (the map is point-symmetric, like the corner spawns): both as far forward
+# as their boxes allow, ~6.2k apart.
+FAR_STARTPOS = "2816,1904;9472,10384"
+CLOSE_STARTPOS = "3058,6431;9230,5857"
+DEFAULT_STARTPOS = "close"
+
+
+def _startpos_preset(v):
+    if v.lower() in ("close", "paintkid"):
+        return CLOSE_STARTPOS
+    if v.lower() == "far":
+        return FAR_STARTPOS
+    return v
 
 
 def start_pos_override():
     """Start positions (StartPosType=3, script-given): METALBOT_STARTPOS="x0,z0;x1,z1" in elmos, else DEFAULT_STARTPOS.
-    "close" (alias: "paintkid") and "map" (the map's own starts, StartPosType 0) are presets.
+    "close" (the default; alias "paintkid"), "far" (the corner spawns) and "map" (the map's own starts, StartPosType 0) are presets.
     Returns (StartPosType, [extra TEAM0 lines, extra TEAM1 lines])."""
     v = os.environ.get("METALBOT_STARTPOS", "").strip() or DEFAULT_STARTPOS
     if v.lower() == "map":
         return 0, ["", ""]
-    if v.lower() in ("close", "paintkid"):     # close positions = the paintkid replay's spawns (x ~1.9k / 9.2k, z ~6k): ~7.3k apart
-        v = "1932,6082;9230,5857"
+    v = _startpos_preset(v)
     out = []
     for part in v.split(";")[:2]:
         x, z = [float(t) for t in part.split(",")]
@@ -1026,8 +1040,7 @@ def start_boxes():
     if v:
         half = START_BOX_HALF if v == "square" else float(v)
         sv = os.environ.get("METALBOT_STARTPOS", "").strip() or DEFAULT_STARTPOS
-        if sv.lower() in ("close", "paintkid"):
-            sv = "1932,6082;9230,5857"
+        sv = _startpos_preset(sv)
         boxes = []
         for part in sv.split(";")[:2]:
             x, z = [float(t) for t in part.split(",")]
@@ -1223,7 +1236,7 @@ def _parse_tracker(text: str, team: int) -> list:
     return rows
 
 
-BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]", "[OFF]", "[COV]", "[HT]", "[NEED]", "[CP]", "[STRAT]", "[RB]", "[NC]", "[OFF]", "[SLOT]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
+BOT_ECHO_TAGS = ("[DTH]", "[DTHS]", "[LT]", "[CB]", "[AUDIT]", "[LN]", "[CFG]", "[LB]", "[NANO]", "[SW]", "[CK]", "[FSM]", "[HG]", "[IDLE]", "[INTERCEPT]", "[UC/", "[COVER]", "[LabCtrl]", "[LUAERR]", "[LED] spend", "[GOAL]", "[BR]", "[OFF]", "[COV]", "[HT]", "[NEED]", "[CP]", "[STRAT]", "[RB]", "[NC]", "[OFF]", "[SLOT]", "[PUSH]", "[GUARD]")   # [LUAERR]: a subsystem error the runtimes contained (unit_runtime NET.Safe; match_summary.py prints them)   # [SW]: the scout wing (bar_framework/scout_wing.lua)
 
 
 def _parse_state_dump(text: str, team: int) -> dict:

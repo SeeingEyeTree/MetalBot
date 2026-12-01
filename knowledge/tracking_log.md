@@ -374,3 +374,32 @@ Keep it light: a measure that does not separate before from after on real runs i
   - past extent / near spine at 20:00: 10 / 8 -> 0 / 0.
   - whole-base slow builds (`compare` vs `p0_base_20`, `slow_all` per 2-min window): 8-10 68 -> 30, 10-12 90 -> 74, 12-14 96 -> 68, 14-16 95 -> 59.
   - T1 ground sessions 0 -> 2.5 (10 min) / 9.5 (20 min); air T1 sessions 49 -> 30 / 53.5 (the air fallback still does most: see the note).
+
+## 16. The heavy push's rez bots never caught up with it (2026-11-30, CORE_v5)
+- **Problem.** The Pounder wall with rez bots behind it was "unkillable" while the rez bots kept up, and stalled once they fell behind
+  (user, game 8 vs CORE_T1G_NEEDS). Rez bots never waited: every one was always busy, ~1.1-1.5 per job, and the push lost 47 -> 19 Pounders
+  and 26 -> 12 rez bots in 15:30-16:30 while it wanted 33.
+- **Root cause** (three supply faults, all in the original CORE_v5):
+  - only the stances' never-built 4% Thug share made the spine plan a T1 bot lab, so 2-3 stood all game; the line's rez lab and the starter lab
+    are excluded from lab orders, so ONE bot lab served the push;
+  - asked for more (heavy_push `LABS_PER` -> `slot_spine.SetLabMin`), the spine's slot-room trim ranks labs by comp share, and a requested lab
+    has `REQUIRED_SHARE` 0.05: cut to 1-2 while the push asked for 4-6;
+  - the push adopted only rez bots within `ADOPT_R` 2500, so the bots its own order built at labs further away fell into the reclaim pool
+    (20-34 per game from 15:00 while the push was short).
+- **Why nothing flagged it:** the tracker counts rez bots in total, not the push's; the push's want / have was only on the PUSH debug channel.
+- **Fix** (heavy_push / slot_spine / lab_rules / stance_loader; CORE_v5 config):
+  - `UNIT_SWAP = { corthud = false }` drops the Thug share;
+  - `LABS_PER` 8 / `LABS_MAX` 6: forward bot labs, 1 per 8 rez bots wanted, placed nearest the push; SetLabMin labs sort first, past the trim, and
+    the BLOCK_LAB_NANOS extra lab skips them (else built and eaten as surplus a second later);
+  - a bot whose lab-order origin is `push:rez` belongs to the push wherever it was built; the push's rez order at tier "high";
+  - escort `ESCORT_PER` 2 (sweep: 1 per 2 met the health targets; 1 per 1 and 2 per 1 shrank the push and lost, one game each).
+- **Measure:** `[PUSH] health` row, every 30 s, always on (heavy_push `RezUpdate`): units of the pushing squads at >= 40% hp, total hp share,
+  wrecks behind the front that went (median / p90 age), waiting and oldest, and the push's rez bots have / want.  Targets (user): most units
+  above 40%, total >= 80%, wrecks raised in ~15 s.  Replay side: `push_watch.lua` (`replay_logs.py --extra push_watch.lua`): rez-bot deaths with
+  killer and distance to the nearest Pounder, rez bots near / far from the Pounders every 10 s.
+- **Before -> after** (vs CORE_T1G_NEEDS; before = sweep round 1, `runs_push/sweep_R2` / `sweep_R1`; after = round 2, `runs_push/sw2_R2`):
+  - push rez have / want 13-15 min: 13-23 / 23-30 (R2), 20-22 / 27-60 (R1) -> 17-26 / 18-26 (R2);
+  - T1 bot labs at 16:00: 3 -> 6;
+  - health (after only, the row is new): units >= 40% 85-97%, total hp 79-93% -- met; wrecks: median 25-60 s, 30-60 waiting at 13-14 min,
+    oldest 30-160 s -- NOT met (the open item: size the wreck want for 15 s, choose rez vs reclaim by wreck value);
+  - still short late (17-19 min: have 16-29 / want 28-40, at the 6-lab cap).
