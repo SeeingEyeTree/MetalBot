@@ -73,7 +73,7 @@ UNIT.Install(widget, WG, {
                    ESCORT_DIVE = true, SCREEN_SKIP = { cordemon = true },
                    -- user 2026-11-09: the proxy's beachhead is made of new units (half of them, ~3k of value), never the raid groups that are out -- the
                    -- raiding phase keeps going -- and while the proxy is asked for the raids hit the far side of the enemy base from it
-                   PROXY_FROM_NEW = false, PROXY_DIVERT = false,   -- (proxy off 2026-11-21)
+                   PROXY_FROM_NEW = false,   -- (proxy off 2026-11-21)
                    -- 2026-11-19 (death ledger: hurt raiders died walking home from the enemy base): deep on the enemy side a hurt unit stays and fights
                    HURT_STAY_DEEP = 0,   -- T1G: every hurt unit in a group stays and fights (CORE_v4: 0.6)
                    -- 2026-11-19: slow enemy units (Pounder / Tzar walls on posts) stay in the threat picture for 60 s after we lose sight of them, fading
@@ -94,7 +94,6 @@ UNIT.Install(widget, WG, {
     -- buildings (the ring grows as they build out), 2 orbit our base, the rest sweep the map for stale ground and lost enemy groups; ground scouts hold posts
     -- on the axis, its flanks and our approaches.  Want 6 air + 4 ground, more with income (16 / 10 at most); every loss is rebuilt at once.  { } = its defaults.
     SCOUT_WING = { FLEE_R = 1300, AA_MEMORY = 1800 },   -- 2026-11-19: air scouts flee enemy fighters, and ring / rover danger remembers mobile AA for 60 s
-    RAID_CARRY = true,          -- user 2026-10-29 (BM_akumar6 game): a stance flip to hold never recalls a raid; every attacking unit keeps going until it dies
     -- SUPPORT (user 2026-10-31): the AA element while enemy air-to-ground units are near a raid group (mb.raidAir, CLICK_ARMY AIR_PRESSURE; vs DEFENCE_BOT's air
     -- raids died to Shurikens / Wasps): 12 Lashers (T1) or 6 flak trucks (T2) per raid group.  The three standing AA (lab AA_STANDING) stay at home.
     -- user 2026-11-01: from 300 m/s income (held 20 s, then for good) an ARTY element -- 5 Quakers for each of 3 raid groups (support/arty.lua) -- and every raid

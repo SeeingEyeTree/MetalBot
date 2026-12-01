@@ -37,7 +37,7 @@ local T = { CFG = LT.CFG, teamID = 0, ecoPaused = false, siloJobs = {}, consolid
             gridFinished = {}, completed = {}, completedKeys = {}, assigned = {}, upgradedKeys = {}, orders = {}, airConsAlive = {},
             BP = { CanBuild = function() return true end } }
 T.CB = CB.New{ isT2 = function() return false end, updateSession = function() end, echo = function() end }
-for _, name in ipairs({ "silo", "consolidate", "retrofit", "lab2", "linenano", "nanocrew", "grid", "fusionhelp", "gridhelp", "radar", "spine" }) do
+for _, name in ipairs({ "silo", "consolidate", "retrofit", "lab2", "linenano", "nanocrew", "grid", "fusionhelp", "gridhelp", "spine" }) do
     check(type(X.jobs[name]) == "function", "job '" .. name .. "' has a registration function")
     X.jobs[name](T, T.CB)
 end
@@ -48,7 +48,7 @@ local function Has(section, job)
 end
 check(Has("grid", "grid") and Has("grid", "retrofit") and Has("grid", "gridhelp") and Has("grid", "silo"), "grid section: grid, retrofit, gridhelp, silo")
 check(Has("energy", "consolidate") and Has("energy", "fusionhelp"), "energy section: consolidate, fusionhelp")
-check(Has("crew", "nanocrew") and Has("crew", "radar"), "crew section: nanocrew, radar")
+check(Has("crew", "nanocrew"), "crew section: nanocrew")
 check(Has("line", "lab2") and Has("line", "linenano"), "line section: lab2, linenano")
 check(Has("spine", "spine"), "spine section: the spine owner is a registered job")
 check(sec.other == nil, "no job without a section")
@@ -93,36 +93,6 @@ do
     t.gridStates[1].queue[3].built = true
     X.UpdateEligibility(t, 120)
     check(t.gridFinished["100,200"] == true, "RETROFIT_MIN_NANOS: two nanos standing -> eligible")
-end
-
--- radar_posts: a radar tower beside each blob of the maneuver plan, none without blobs
-do
-    local started = {}
-    local t = { CFG = LT.CFG, teamID = 0, frame = 9000, ecoPaused = false, CB = T.CB,
-                WG = { MetalBot = { homeX = 2400, homeZ = 1900, blobs = { { x = 3400, z = 1900, n = 6 }, { x = 4800, z = 1900, n = 6 }, { x = 6500, z = 1900, n = 6 } } } },
-                BP = { CanBuild = function() return true end,
-                       New = function(layout, con, x, z) started[#started + 1] = { n = layout.layout[1].n, x = x, z = z, con = con }; return { done = false } end } }
-    local before = #X.RadarUnmet(t, 9000)
-    check(before == 3, "radar_posts: three blobs and no radar -> three sites (" .. before .. ")")
-    local sites = X.RadarUnmet(t, 9000)
-    check(math.abs(sites[1].x - 3200) < 5 and math.abs(sites[1].z - 1900) < 5, "radar_posts: the site is 200 behind the blob toward the base (" .. math.floor(sites[1].x) .. ")")
-    S.Spawn("corrad", 0, 3300, 1900, { silent = true })
-    t.radarListF = nil
-    local after = #X.RadarUnmet(t, 9100)
-    check(after == 2, "radar_posts: a radar within 900 of a blob covers it (" .. after .. " left)")
-    -- the job: one con, at the first blob without a radar
-    local t2 = t
-    local cb = CB.New{ isT2 = function() return false end, updateSession = function() end, echo = function() end }
-    t2.CB = cb
-    X.jobs.radar(t2, cb)
-    local con2 = S.Spawn("corca", 0, 3000, 1500, { silent = true })
-    CB.Add(cb, con2)
-    CB.Update(cb, 9100, { metal = { 1000, 2000, 0, 300 } }, true)
-    check(#started == 1 and started[1].n == "corrad", "radar_posts: the free air con is sent to build a corrad (" .. #started .. " started)")
-    check(started[1] and started[1].x > 4000, "...at the first blob that has none (x=" .. tostring(started[1] and math.floor(started[1].x)) .. ")")
-    -- no blobs published (any other plan): nothing wanted
-    t.WG.MetalBot.blobs = nil
-    check(#X.RadarUnmet(t, 9200) == 0, "radar_posts: no blobs (another stance plan) -> no radar job")
 end
 
 print(string.format("line_transition modules: %d checks, %d failures", checks, failures))
