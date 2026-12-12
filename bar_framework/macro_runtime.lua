@@ -90,6 +90,10 @@ M.DEFAULTS = {
     -- and few guards, and killed it at 9:39 (instant loss).  Once it is in its lane, the commander walks away from
     -- armed enemies (the crew gets it back when the area is quiet) and cloaks whenever energy allows.
     CMDR_TO_SPINE       = false,     -- the commander leaves the line when its lane is done and stands at the spine (guards the nearest lab; see UpdateCommanderToSpine)
+    -- CMDR_MAKERS (2026-12-12, eco_sim: every seed wastes 150-980 E/s at 7-10 min while the raid stance's army share starves the eco of metal):
+    -- while the commander stands at the spine, the energy bank has been over CMDR_MAKERS_FULL of storage for CMDR_MAKERS_HOLD frames and the game
+    -- is before CMDR_MAKERS_UNTIL, it builds one energy converter (role "maker", 70 E/s -> 1 m/s) behind the spine, then guards again; at most CMDR_MAKERS_MAX
+    CMDR_MAKERS = false, CMDR_MAKERS_MAX = 12, CMDR_MAKERS_FULL = 0.9, CMDR_MAKERS_HOLD = 450, CMDR_MAKERS_UNTIL = 13 * 60 * 30,
     CMDR_EVADE          = true,
     CMDR_CLOAK          = false,     -- v3b: off (cloak rarely affordable, and it toggled in the opening)
     -- ...and once its lane is done, or from this frame on, it retires: leaves the line (game_mechanics 1.5: after the
@@ -635,6 +639,42 @@ end
 -- CMDR_TO_SPINE (user 2026-10-27: "move the commander to the spine after it finishes its part of the row, that is where we are trying to protect"): once the
 -- commander's lane (lane 1) is done it leaves the line, walks to the spine's first block (a little behind its anchor) and guards the nearest spine lab, so its
 -- 300 build power adds to the units and it stands where the garrison and the army are.  No evading from then on (it stays with the garrison).
+-- CMDR_MAKERS: one energy converter at a time while the energy bank overflows (see CFG).  true = the commander is on a converter (skip the guard).
+local function CommanderMaker(frame, cx, cz, tx, tz, geo, cmds)
+    local ud = UnitDefNames[ROLES.Get("maker")]
+    if not ud then return false end
+    local busy = cmds and cmds[1]
+    if busy and busy.id == -ud.id then return true end                       -- building one now
+    TS.makers = TS.makers or {}
+    local n = 0
+    for id in pairs(TS.makers) do if spGetUnitDefID(id) then n = n + 1 else TS.makers[id] = nil end end
+    local e, es = Spring.GetTeamResources(myTeamID, "energy")
+    local full = es and es > 0 and e >= CFG.CMDR_MAKERS_FULL * es
+    if full then TS.makerFullSince = TS.makerFullSince or frame else TS.makerFullSince = nil end
+    if frame >= CFG.CMDR_MAKERS_UNTIL or n >= CFG.CMDR_MAKERS_MAX or not TS.makerFullSince
+        or frame - TS.makerFullSince < CFG.CMDR_MAKERS_HOLD then return false end
+    if busy and busy.id ~= CMD_GUARD then return false end                   -- only a guard is given up for a converter
+    -- a row behind the spine's first block, away from the way the spine grows; each next converter one step further along
+    local bx, bz = tx - geo.dx * 260, tz - geo.dz * 260
+    local px, pz = -geo.dz, geo.dx
+    for k = 0, 40 do
+        local step = math.ceil(k / 2) * ((k % 2 == 1) and 1 or -1)
+        local row = math.floor(k / 20)
+        local x = bx + px * step * 56 - geo.dx * row * 56
+        local z = bz + pz * step * 56 - geo.dz * row * 56
+        local y = Spring.GetGroundHeight(x, z) or 0
+        if Spring.TestBuildOrder(ud.id, x, y, z, 0) ~= 0 then
+            spGiveOrderToUnit(commanderID, -ud.id, { x, y, z, 0 }, {})
+            TS.guardTarget = nil
+            TS.makerFullSince = frame                                        -- the next one waits for the bank to stay full again
+            Spring.Echo(string.format("[LN] %s commander builds energy converter %d of %d at (%d, %d): energy %.0f / %.0f",
+                Clock(frame), n + 1, CFG.CMDR_MAKERS_MAX, x, z, e, es))
+            return true
+        end
+    end
+    return false
+end
+
 local function UpdateCommanderToSpine(frame)
     if not (CFG.CMDR_TO_SPINE and crew and commanderID and SPINE and SPINE.Front and TS.cmdPhase == "lane") then return end
     if not (crew.lanesDone and crew.lanesDone[1] ~= nil) and not TS.cmdAtSpine then return end
@@ -655,6 +695,7 @@ local function UpdateCommanderToSpine(frame)
     -- every 5 s: standing idle near the spine -> guard the nearest standing lab there (its build power helps the units)
     if frame % 150 ~= 0 then return end
     local cmds = Spring.GetUnitCommands(commanderID, 1)
+    if CFG.CMDR_MAKERS and CommanderMaker(frame, cx, cz, tx, tz, geo, cmds) then return end
     if cmds and #cmds > 0 then return end
     local best, bd
     for _, uid in ipairs(Spring.GetUnitsInCylinder(tx, tz, 700, myTeamID) or {}) do
@@ -941,6 +982,10 @@ function widget:UnitCreated(unitID, unitDefID, teamID, builderID)
     if MS then MS.OnCreated(unitID, unitDefID, builderID, currentFrame) end
     if TS.PX then TS.PX.OnCreated(unitID, unitDefID, builderID, currentFrame) end
     if trans then LT.OnUnitCreated(trans, unitID, unitDefID, builderID) end
+    if CFG.CMDR_MAKERS and builderID and builderID == commanderID and UnitDefs[unitDefID] and UnitDefs[unitDefID].name == ROLES.Get("maker") then
+        TS.makers = TS.makers or {}
+        TS.makers[unitID] = true
+    end
     local d = UnitDefs[unitDefID]
     if not d then return end
     if d.isFactory then

@@ -42,7 +42,7 @@ M.TABLE = {
         lab_t1_bot   = "corlab",    lab_t1_veh = "corvp",   lab_t1_air = "corap",
         lab_t2_bot   = "coralab",   lab_t2_veh = "coravp",  lab_t2_air = "coraap",
         lab_t3       = "corgant",
-        mex          = "cormex",    wind       = "corwin",  storage    = "corestor",
+        mex          = "cormex",    wind       = "corwin",  storage    = "corestor", maker = "cormakr",
         moho         = "cormoho",   fusion     = "corfus",  afus       = "corafus",   antinuke = "corfmd",   -- the nano-column block (line_transition/nano_cols)
         transport_air = "corvalk",     -- T1 air transport (lifts a nano turret: bar_framework/air_transport.lua; air_lift.lua's slow units)
         arty_t2_veh  = "cormart",      -- T2 vehicle artillery (Quaker): army_groups' arty element (5 x 420 alpha one-shots a Brute)
