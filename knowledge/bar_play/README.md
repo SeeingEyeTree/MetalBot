@@ -16,6 +16,13 @@ top players appear in many of them.
 
 "prog" = position along the line between the two sides' start centres: 0 = own base, 1 = enemy base, 0.5 = the middle.
 
+**Part 2, army control:** `unit_control.md` covers how units are moved and fought (MOVE vs FIGHT, spacing, kiting, when to leave a fight, groups, raid routes, teammates). It is built from the replays' own order streams.
+
+**Map type matters.** These games are on normal maps, where metal sits on fixed spots. On a full-metal map like FMP (MetalBot's test map), a mex can go anywhere, so "metal comes from territory" (principles 1 and 2, MetalBot item 1) does not carry over as written. What does carry over is the general rule behind it: income is limited by the scarcest input.
+- **Normal maps:** the scarce input is mex spots, which means territory and the army that holds it.
+- **FMP:** it is build power, energy and the safety of what has been built, and the economy is a question of how fast it is built and kept.
+The eco-against-army results (principles 3-5) do not depend on spots.
+
 ---
 
 ## The short version: ten principles
@@ -146,7 +153,7 @@ The two best players' openers (Feast of Hades) differ by a few seconds: both wen
 
 ## What this means for MetalBot (ranked by expected effect; not yet tested)
 
-- **1. Map control is the economy.**
+- **1. Map control is the economy (normal maps only; on FMP read it as "build power and the safety of what is built").**
   - **Evidence:** In real games income = 2.2 x mexes held, the mid mexes are contested all game, and the winner is the one with more standing eco at 5-8 min while matching the army.
   - **Implication:** A bot that builds a huge home eco (converters, grids) is optimising the part that matters least before 15:00. What matters is taking and holding mexes out to the middle: cons that expand fast, Guards and armed mexes on contested spots, fast rebuilding of lost mexes.
   - **Suggested measurement:** Mexes held at 5/8/10 min, and mexes beyond prog 0.3.
