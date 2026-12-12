@@ -375,6 +375,7 @@ LT.CFG = {
                                        -- a retrofit backlog of minutes as coming metal (~1k m/s at 12 min, 60% army) and the block overbuilt energy
     NC_PLAN_BAND      = 0.05,          -- |short| under this: balanced -- the kind with fewer blocks in flight (frames of both for the nano focus)
     NC_PLAN_FLOAT_S   = 30,            -- metal "floats" while the bank holds more than this many seconds of income
+    NC_PLAN_ESTALL_FRAC = 0.10,        -- energy "stalls" (for a severe "energy") while its bank is under this share of storage and the pull >= income
     NC_PLAN_FLIGHT_W  = 1,             -- blocks in flight count this much of their output (0.5 was tried: energy overbuilt, eco_sim 2026-11-04)
     NC_PLAN_MSTALL_PULL = 1.25,        -- metal is short (for a severe "metal") only while the pull is at least this x the income with the bank empty
     NC_PLAN_ECO_RATIO = 12,            -- E per metal of the eco's own spending (moho 12.7, fusion 6.1, nano 13.9) for the share blend

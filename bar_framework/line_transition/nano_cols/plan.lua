@@ -165,7 +165,7 @@ function M.Install(X)
         local mPull = res.metalPullS or res.metalPull or 0
         -- (a metal bank near 0 is normal: everything is spent.  Metal is SHORT only while the builders want clearly more than comes in, and energy
         -- floats only while its bank is full; eco_sim 2026-11-04: "metal stalls" at pull >= income skipped 26 wind blocks and energy then ran 44% short)
-        local eStall = eFrac < 0.10 and ePull >= 0.95 * ei
+        local eStall = eFrac < (K.NC_PLAN_ESTALL_FRAC or 0.10) and ePull >= 0.95 * ei
         local mStall = mFrac < 0.05 and mPull >= K.NC_PLAN_MSTALL_PULL * mi
         local mFloat = (res.metal or 0) > K.NC_PLAN_FLOAT_S * math.max(1, mi)
         local eFloat = eFrac > 0.95

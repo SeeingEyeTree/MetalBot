@@ -51,6 +51,8 @@ MetalBot is an AI bot for the RTS game Beyond All Reason (BAR), implemented as S
 - **Games:** all won; game 11's enemy commander was killed by a proxy Behemoth.
 - **Notes:** `knowledge/bots/proxy_base_2026-11-08.md` (round 4).
 
+**2026-12-12: `candidates/CORE_v5` = CORE_v4 with the metal sink's decoy labs and nano lift off** (eco_sim `--sink`, paired seeds: income at 20:00 x1.20 on 8 of 8 seeds, metal spent x1.03-1.04, Dragons equal at 20:00 and x1.23 at 30:00; not yet seen in a real game; CORE_v4 unchanged). Past 1k m/s CORE_v4 is energy-short (labs 42% stalled on E while metal floats). **Run eco_sim with `--sink` for anything past ~14 min:** without it the high seeds float 200k. Notes: `knowledge/bots/core_v5_2026-12-12.md`.
+
 **2026-11-09 (later): the proxy base made stable; `candidates/CORE_v4_proxy` = CORE_v4 frozen here** (the 3 controller files, like `CORE_v4_022f31f`: the config is pinned, the shared `bar_framework` is not).
 - **Labs:**
   - **Proxy labs** come from the user's blueprint `blueprints/general/proxy_labs.lua`: a column of T2 vehicle, air and bot labs with 14 nanos round it, turned to the T1 lab's facing and snapped to the 16-elmo grid.
