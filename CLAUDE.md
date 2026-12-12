@@ -94,7 +94,7 @@ slot orders; never `Stop-Process` spring-headless by name (other sessions run ma
 `series.py` (batch of matches), `match_summary.py`, `h2h_report.py`; `--bot2 AI:BARb` plays BAR's native AI (weak vs
 LINE_CLICK: a regression check, not a strength measure); `ab_test.py --end-minutes/--keep`.
 
-**Defaults changed 2026-10-12:** (1) **phi (bot_score.py v4) decides the end-of-match winner** (`winner_method` "phi"); it counts a side's economy only to the
+**Defaults changed 2026-10-12:** (1) **phi (bot_score.py v4; v5 since 2026-12-12 adds standing eco value and defence at full value, checked against top human games, see `knowledge/scoring.md`) decides the end-of-match winner** (`winner_method` "phi"); it counts a side's economy only to the
 extent it can be protected/spent (a side with <5% of the enemy's army keeps none). The legacy `army_mv + 60 x income` is still printed ("Legacy end score")
 and kept in `draw_score`. `ab_test.py --metric` defaults to phi. See `knowledge/scoring.md` (v4). (2) **Start positions default to `2400,1904;9888,10384`** (2026-10-30: now `2816,1904;9472,10384`, see the top)
 (corner starts moved ~2.2 mex grids in); `METALBOT_STARTPOS="x0,z0;x1,z1"` overrides, `close` = close positions, the paintkid replay's spawns (~7.3k apart; the old name `paintkid` still works), `map` = the

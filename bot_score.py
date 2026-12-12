@@ -600,6 +600,24 @@ def economy_security(st):
     return f, f"own army {own:,.0f} vs theirs {theirs:,.0f} (deadband {dead:,.0f}) -> {f:.2f}"
 
 
+@signal("eco_value", "economy", "add", "metal")
+def eco_value(st):
+    """Standing economy: metal cost of finished mexes + energy buildings (units.mex_mv + energy_mv) (v5, 2026-12-12).
+    In top human games this is the best early predictor of the winner (knowledge/bar_play/README.md: winner ahead in
+    27/39 1v1s at 5:00, 25/35 at 8:00, while army value is a coin flip), and adding it to phi raised the share of
+    states where the eventual winner scores higher from 0.65 to 0.71 (61 games, every held-out half better;
+    replay_study/phi_eval.py). Metal only, as validated. Same collapse rule as economy_security: under
+    `collapse_frac` of the enemy army (enemy >= collapse_min) the economy can be taken and counts as zero."""
+    mex, en = st.get("units", "mex_mv"), st.get("units", "energy_mv")
+    if mex is None and en is None:
+        return None
+    mv = (mex or 0) + (en or 0)
+    own, theirs = _army_full(st, False), _army_full(st, True)
+    if own is not None and theirs is not None and theirs >= st.p("collapse_min") and own < st.p("collapse_frac") * theirs:
+        return 0.0, f"{mv:,.0f} metal of eco, but army {own:,.0f} is under {st.p('collapse_frac') * 100:.0f}% of theirs: counted 0"
+    return mv, f"mex {mex or 0:,.0f} + energy {en or 0:,.0f} metal standing"
+
+
 def _total_mv(st, opp):
     parts = [st.get("units", k, opp=opp) for k in ("army_mv", "defense_mv", "mex_mv", "energy_mv")]
     return None if all(p is None for p in parts) else sum(p or 0 for p in parts)

@@ -1,6 +1,6 @@
 {
   "_doc": "Weights and parameters for bot_score.py. Bump `version` on every change and log why in knowledge/scoring.md: a scored result records the version that produced it. Weight 0 = computed and reported, but not part of phi.",
-  "version": 4,
+  "version": 5,
   "horizon_s": 60,
   "checkpoints": [
     7200,
@@ -13,7 +13,7 @@
       "weight": 1.0
     },
     "defense_value": {
-      "weight": 0.5
+      "weight": 1.0
     },
     "army_coherence": {
       "weight": 1.0
@@ -22,6 +22,9 @@
       "weight": 1.0
     },
     "income_capital": {
+      "weight": 1.0
+    },
+    "eco_value": {
       "weight": 1.0
     },
     "energy_stall": {
@@ -66,6 +69,7 @@
     "security_deadband": 1000,
     "collapse_frac": 0.05,
     "collapse_min": 3000,
-    "_doc_v4": "v4 (2026-10-12): economy_security multiplies income_capital by own army / (own army + security_k x enemy army above security_deadband); under collapse_frac of the enemy army (enemy >= collapse_min) the economy counts as zero. phi is also the end-of-match verdict in bot_testing.py (bot_score.final_verdict). See knowledge/scoring.md."
+    "_doc_v4": "v4 (2026-10-12): economy_security multiplies income_capital by own army / (own army + security_k x enemy army above security_deadband); under collapse_frac of the enemy army (enemy >= collapse_min) the economy counts as zero. phi is also the end-of-match verdict in bot_testing.py (bot_score.final_verdict). See knowledge/scoring.md.",
+    "_doc_v5": "v5 (2026-12-12, from top human games, knowledge/bar_play/README.md): new add term eco_value = metal of standing mexes + energy buildings (weight 1; counted 0 under the collapse rule); defense_value weight 0.5 -> 1. On 41 tournament 1v1s + 20 high-OS 8v8s (replay_study/phi_eval.py) the share of states where the eventual winner has the higher phi went 0.648 -> 0.706; better on every one of 20 held-out half splits (mean +0.05). See knowledge/scoring.md."
   }
 }

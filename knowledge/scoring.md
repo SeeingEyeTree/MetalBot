@@ -136,6 +136,38 @@ not covered, and why:
 
 ## Validation log
 
+### v5 (2026-12-12): checked against top human games -- standing eco added, defence at full value
+First test of phi against real outcomes in human games, not bot mirrors. `replay_study/phi_eval.py` rebuilds phi's
+terms from Gex engine-playback data (army, defence, eco value, metal/energy income; economy_security as in v4) for
+41 tournament 1v1s (BPL S9/S10, OS 50-67) and 20 8v8s (avg OS 46-52), at 5/8/10/15/20 min (8v8: summed per team),
+and counts the share of states where the eventual winner has the higher phi (223 states, 61 games).
+
+| weighting | all | 1v1 | 8v8 | 1v1 at 5 / 8 / 10 / 15 min |
+|---|---|---|---|---|
+| v4 | 0.648 | 0.621 | 0.675 | 0.51 / 0.69 / 0.62 / 0.57 |
+| army only | 0.61 | 0.550 | 0.675 | 0.49 / 0.60 / 0.45 / 0.52 |
+| legacy army + 60 x income | 0.66 | 0.593 | 0.723 | |
+| standing eco value only | 0.65 | 0.704 | 0.590 | 0.76 / 0.77 / 0.79 / 0.52 |
+| **v5: v4 + eco_value x1, defence x1** | **0.706** | **0.700** | **0.711** | 0.56 / 0.83 / 0.66 / 0.71 |
+| grid best (defence x2, eco x2, no security, no energy) | 0.747 | 0.771 | 0.723 | (tuned on the same games) |
+
+- **Why.** In human 1v1 the army value is a coin flip as a predictor until ~15 min. The standing economy (mexes held)
+  is what the winner has more of (knowledge/bar_play/README.md, principle 3), and static defence predicts too
+  (winners ahead 26/8 at 8:00). v4 counted eco only as 60 s of income, which is small next to the army early.
+- **Chosen:** eco_value weight 1 (an eco building counted at its metal cost, the same as the ledgers' value weights),
+  defense_value 0.5 -> 1. economy_security stays on income only: applying it to eco_value too scored 0.684.
+- **Not overfitted (as far as 61 games can show):** on 20 random half splits by game, v5 beat v4 on every held-out half
+  (mean +0.051); a weighting tuned on each half gained +0.062 on the other half. The grid best was not taken (it drops
+  security and the energy term, which v2-v4 added for bot-vs-bot reasons these human games cannot test).
+- **Bot side:** eco_value uses the tracker's existing `units.mex_mv` + `energy_mv` (metal only, as validated;
+  converters and storage are not in it). It obeys the v4 collapse rule (army under 5% of the enemy's -> eco counts 0),
+  so a bot that only builds eco still scores nothing against a real army.
+- **Effect on verdicts:** phi decides bot-vs-bot winners (`final_verdict`), so v5 favours the side with more standing
+  eco and defence. Results scored with v4 are not directly comparable; re-score old results to compare.
+- **Not checked:** mirror noise of v5 in bot games (score_eval.py on the saved results), and whether 1/70 for energy
+  should change.
+
+
 ### v4 (2026-10-12): phi is the end-of-match verdict; economy only counts if it can be protected or spent
 
 Why: the legacy `army_mv + 60 x metal_inc` called games for the side with the bigger economy even when that side had no

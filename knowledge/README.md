@@ -6,6 +6,7 @@ Game facts and how the bots are built. Dated session logs live in `sessions/`, n
 | File | What |
 |---|---|
 | `game_mechanics.md` | BAR / Spring mechanics the bots rely on (read this first) |
+| `bar_play/README.md` | how top human players actually play, measured from engine playback of 41 tournament 1v1s + 20 high-OS 8v8s (Gex data, `replay_study/`): openings, mex control, what predicts winners, fights, raids, T2, 8v8 seat roles, implications for MetalBot |
 | `economy_numbers.md` | measured mex / fusion / Dragon numbers |
 | `unit_catalog.json` | every unit's stats (built by `extract_unit_catalog.py`) |
 | `framework_api.md` | `bar_framework/` module API |
