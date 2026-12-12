@@ -65,6 +65,8 @@ M.CFG = {
     SINK_START_CAP    = 40000,       --   (2026-10-25 game vs a person: 25% of a 504k storage = 126k, the sink started at 20:55 with 226k banked)
     SINK_START_FRAMES = 30 * 30,     -- ... for this long
     SINK_SURPLUS_PULL = true,
+    SINK_E_GATE       = false,       -- (2026-12-12) no first lab and no extra lab while energy stalls (bank < SINK_E_GATE_FRAC of storage, pull >= 95% of income):
+    SINK_E_GATE_FRAC  = 0.15,        --   a metal float caused by an energy stall is not surplus metal, and Dragons (14 E per metal) deepen the stall
     -- THE FORECAST (user 2026-11-04: "there might not be a metal float right this second but the production will go up and the demand will go down"):
     -- with the nano columns' eco forecast (the ledger's "eco" consumer, nano_cols/plan.lua), the surplus the sink sizes itself for is the larger of
     -- now (income - pull) and SINK_FORECAST_H seconds ahead: income then - what the eco can still spend then - what the army and the sink pull now.
@@ -457,6 +459,15 @@ function M.DesiredLabs(frame, res)
     if floating then SK.floatSince = SK.floatSince or frame else SK.floatSince = nil end
     local floated = SK.floatSince ~= nil and frame - SK.floatSince >= K.SINK_FLOAT_FRAMES
     local fc = M.ForecastSurplus(frame, res)
+    if K.SINK_E_GATE then
+        local es = res.energyStorage or 0
+        local ei = res.energyIncomeS or res.energyIncome or 0
+        local ep = res.energyPullS or res.energyPull or 0
+        if es > 0 and (res.energy or 0) < K.SINK_E_GATE_FRAC * es and ep >= 0.95 * ei then
+            SK.startSince = nil; SK.floatSince = nil
+            return math.min(have, K.SINK_MAX)
+        end
+    end
     if have == 0 and K.SINK_START_FLOAT then
         if res.metal >= M.StartThreshold(res.metalStorage) or (fc and fc >= K.SINK_FORECAST_START) then SK.startSince = SK.startSince or frame
         else SK.startSince = nil end
