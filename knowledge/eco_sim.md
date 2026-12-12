@@ -20,6 +20,23 @@ Kept on disk (git-ignored): every sweep's `sweep.json` (all summaries) plus the 
 tune4/c10_if14 (= STANCE_ECO2), sinkeco2/eco2 and base/ (the calibrated baseline); the rest was pruned (~1.6 GB).  Each run writes `ecosim/runs/<tag>/run.json` (timeline every 10 s, unit snapshots every minute, events, the bot's whole echo log,
 Lua errors, missing-API list, `blocked_by`) and `log.txt`.  Tests: `python tests/test_ecosim.py` (physics checks).
 
+### Noise: a rerun is NOT identical (measured 2026-12-12)
+
+LuaJIT orders string-keyed tables differently per process (see `ecosim/runner.lua`), so the same bot, seed and config lands on one of a few
+distinct outcomes: CORE_v5 seed 6 gave income at 20:00 of 2483, 2293, 1709, 1709, 1709 over five sweeps; seed 12 2005 / 1455. A `--set` that
+changes nothing (`EP_CON_FORCE=true`, already on) is one more such draw. From 5 replicates x 16 seeds of CORE_v5 (24 min, `--sink`):
+
+| metric | per-run log sd | 2 se of a 16-seed paired geomean (one run each side) |
+|---|---|---|
+| inc20 | 0.073 | x1.053 |
+| mused | 0.054 | x1.039 |
+| dragon_end | 0.127 | x1.094 |
+
+So a 16-seed sweep shows nothing smaller than ~5% income / ~4% metal spent / ~9% Dragons. Seeds that come out byte-identical between two
+variants only drew the same order; they are not evidence the change did nothing. For a smaller effect, run more seeds (32+) or repeat the
+base in the same sweep (a second `base2: {}` variant gives an A/A row to read the noise off). `ECOSIM_ORDER_DUMP` fixes the order but
+then every variant is one arbitrary draw, which is no less noisy.
+
 ## What the sim models (ecosim/world.lua; constants with sources in ecosim/physics.lua)
 
 - Engine UnitDefs/WeaponDefs dumped from a real game (`metalbot_state_dump.lua`, now installed by the harness in both modes; its
