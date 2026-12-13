@@ -41,6 +41,7 @@ M.PRIO = {
     WIND_RECLAIM = 1,
     DECOM        = 1.2,   -- one of our own units area_defence no longer wants (a surplus wall Pounder) stands next to the nano: reclaim it (home_defence.lua)
     FOCUS        = 1.5,   -- nano-column block: nanos in reach of an eco frame of the type the economy needs (line_transition/nano_cols/nanos.lua)
+    ALLOC        = 1.8,   -- nano-column block allocator (NC_ALLOC, line_transition/nano_cols/nanos.lua): the frame / reclaim each block nano works on, inside the eco's metal and energy budget
     HANDOFF      = 2,
     LIFT         = -1,    -- a nano picked up / carried by the metal sink's air lift (sink_lift.lua): held (parked) so nothing orders it in the air
     SINK         = 2.4,   -- a lifted nano at a sink site: repairs the lab frame, then guards the lab (sink_lift.lua)
