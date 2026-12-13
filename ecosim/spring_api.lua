@@ -190,8 +190,19 @@ function A.Install(W, P, defsById, defsByName, weaponDefs, root, simCfg)
         if not (u and v) then return nil end
         return math.sqrt((u.x - v.x) ^ 2 + (u.z - v.z) ^ 2)
     end
+    -- team < 0 is the engine's selector: -1 ALL_UNITS, -2 MY_UNITS, -3 ALLY_UNITS, -4 ENEMY_UNITS (2026-12-13: every negative value used to
+    -- mean "all", so the flak element's ENEMY_UNITS query found our own aircraft and the trucks aimed at them)
+    S.ALL_UNITS, S.MY_UNITS, S.ALLY_UNITS, S.ENEMY_UNITS = -1, -2, -3, -4
     S.GetUnitsInCylinder = function(x, z, r, team)
-        if team and team < 0 then team = nil end
+        if team == -2 or team == -3 then team = myTeam
+        elseif team == -4 then
+            local out = {}
+            for _, id in ipairs(W.UnitsInCylinder(x, z, r, nil)) do
+                local u = units[id]
+                if u and u.ally ~= myTeam then out[#out + 1] = id end
+            end
+            return out
+        elseif team and team < 0 then team = nil end
         return W.UnitsInCylinder(x, z, r, team)
     end
     S.GetUnitsInSphere = function(x, y, z, r, team) return W.UnitsInCylinder(x, z, r, team) end

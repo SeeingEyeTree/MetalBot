@@ -36,6 +36,10 @@ local M = {}
 
 M.CFG = {
     LOG_EVERY = 900,      -- frames between [SUP] record rows
+    -- GATE_ORDER (2026-12-13; false = table order): the elements whose Gate runs first, in this order, then the rest by name.  A Gate can publish
+    -- what another reads (stop / arty latch on and set mb.stopOn / mb.artyOn; aa's Gate reads them to switch to flak-truck escorts), so with
+    -- table order aa saw the switch one Spec() later or not, by chance.  { "arty", "stop" }: the latches first.
+    GATE_ORDER = false,
 }
 M.ELEMENTS = { "aa", "arty", "stop", "t1stop", "spam", "rez", "antinuke", "jammer", "scout" }      -- the checklist, in the order a unit is offered to them
 -- HOME records (2026-11-02, support/t1stop.lua): kind "home", ids -1..-3, one per sector of the base (in front along the axis, then the two flanks at
@@ -159,9 +163,22 @@ local function Spec()
     local plan = O.plan and O.plan()
     local src = (plan and plan.group_support) or O.cfg or {}
     local out = {}
+    local first = M.CFG.GATE_ORDER
     for kind, els in pairs(src) do
         out[kind] = {}
-        for name, v in pairs(els) do
+        local names = {}
+        if first then
+            local seen = {}
+            for _, name in ipairs(first) do if els[name] ~= nil then names[#names + 1] = name; seen[name] = true end end
+            local rest = {}
+            for name in pairs(els) do if not seen[name] then rest[#rest + 1] = name end end
+            table.sort(rest)
+            for _, name in ipairs(rest) do names[#names + 1] = name end
+        else
+            for name in pairs(els) do names[#names + 1] = name end
+        end
+        for _, name in ipairs(names) do
+            local v = els[name]
             if E[name] then
                 local c = ElCfg(name, v)
                 if c and (not E[name].Gate or E[name].Gate(c, ctx)) then out[kind][name] = c end

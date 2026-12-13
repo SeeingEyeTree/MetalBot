@@ -20,37 +20,53 @@ Kept on disk (git-ignored): every sweep's `sweep.json` (all summaries) plus the 
 tune4/c10_if14 (= STANCE_ECO2), sinkeco2/eco2 and base/ (the calibrated baseline); the rest was pruned (~1.6 GB).  Each run writes `ecosim/runs/<tag>/run.json` (timeline every 10 s, unit snapshots every minute, events, the bot's whole echo log,
 Lua errors, missing-API list, `blocked_by`) and `log.txt`.  Tests: `python tests/test_ecosim.py` (physics checks).
 
-### Determinism (fixed 2026-12-13)
+### Determinism (fixed 2026-12-13, in two steps)
 
 **Every eco_sim run is now exactly repeatable:** the same bot, config and seed give the same orders and the same numbers, whatever
 else runs at the same time.
-- **Checked:** 3 parallel runs of CORE_v5 seed 6 (24 min, `--sink`) gave byte-identical order streams (md5).
-- **Checked:** a sweep of `base`, a second `base2` and a no-op override (`EP_CON_FORCE=true`, already on), over seeds 1-8, gave identical summaries; only `wall` differs.
+- **Checked (after step 2):** 20 runs of CORE_v5 seed 6 (20 min, `--sink`, 4 at a time) gave one md5 for the order stream; 40 more
+  16-min runs did too.
 
-**What it was:** LuaJIT's `pairs` order changed from process to process.
+**Cause 1: `pairs` order changed from process to process** (fixed first).
 - **String keys:** LuaJIT 2.1 seeds its string hash from OS randomness for every new Lua state (`LUAJIT_SECURITY_STRHASH`, `lj_prng_seed_secure`).
-- **Table / function keys:** these hash by memory address, which moves with ASLR and the allocator's PRNG-randomised mmap hints. (Checked: with `setarch -R`, object-key order was stable and string-key order was not.)
-- **The effect:** any loop that keeps the first of equal candidates, or acts in visit order, chose differently, and the run diverged.
-  - Before the fix: CORE_v5 seed 6 gave income at 20:00 of 2483, 2293, 1709, 1709, 1709 in five sweeps.
-  - Before the fix: a no-op `--set` gave Dragons x0.94, 0/16.
-  - The measured noise floor of a 16-seed paired sweep was ~5% income / ~4% metal spent / ~9% Dragons.
-- **The bot code itself** reads no clock and seeds no RNG; `math.randomseed(seed)` in the runner is the only seed.
+- **Table / function keys:** these hash by memory address (ASLR, the allocator's randomised mmap hints).
+- **The effect:** a loop that keeps the first of equal candidates, or acts in visit order, chose differently and the run diverged.
+  Before the fix CORE_v5 seed 6 gave income at 20:00 of 2483, 2293, 1709, 1709, 1709 in five sweeps; a 16-seed paired sweep had a
+  noise floor of ~5% income / ~4% metal spent / ~9% Dragons.
+- **The fix** (`ecosim/runner.lua`) replaces the global `pairs` the widgets see. Tables with only number / boolean keys pass through
+  (they hash by value; 99% of calls). Every other table's keys are sorted (numbers < strings < booleans < objects; object keys ranked by
+  when first seen; none occur in CORE_v5, `ECOSIM_PAIRS_STATS=1` prints the counts). No measurable cost. `next()` is left alone (the
+  framework uses it only for emptiness checks).
 
-**The fix** (`ecosim/runner.lua`, on by default) replaces the global `pairs` the widgets see:
-- **Tables with only number / boolean keys are passed through.** Those hash by value, so their order already depends only on their history. This covers 99% of calls: 7.8M of 7.9M in a 14-min CORE_v5 game.
-- **Every other table's keys are sorted.** All-string keys sort natively; mixed keys go numbers < strings < booleans < objects.
-- **Object keys** are ranked by when they were first seen. None occur in CORE_v5 today (`ECOSIM_PAIRS_STATS=1` prints the counts and the sites where object keys turn up; check it if a run ever repeats imperfectly).
-- **Cost:** none measurable (16.8 s against 19.0 s for the same 14-min run). The old `ECOSIM_ORDER_DUMP` sort-everything mode cost x1.7.
-- `next()` is left alone: the framework uses it only for emptiness checks.
-- `ECOSIM_NONDETERMINISTIC=1` restores the engine order, for comparison.
+**Cause 2: LuaJIT's trace compiler** (found the same day: step 1 was checked on 3 runs and one 8-seed sweep, which was luck; about
+1 run in 7 still parted from the rest, always at the same spot).
+- LuaJIT's hot counters are slots hashed by bytecode address, so where and when traces start differs per process, and compiled code
+  does not always give the interpreter's floating-point bits.
+- Where it showed: flak trucks pick the nearest aircraft with `<`. Four planes were parked on one spot; both runs saw the same list in
+  the same order and the same distance to 17 digits, and picked different planes (3339 vs 3211). From there the game split (seed 6:
+  2293 vs 2212 at 20:00).
+- **The fix:** `jit.off()` in the runner (`ECOSIM_JIT=1` turns it back on). 40 of 40 runs identical. **It is also faster:** a 20-min
+  CORE_v5 game took 29 s instead of 42 (the bot's code is branchy and full of short loops; the traces were mostly overhead).
 
-**What a comparison still has to deal with:** a change still moves a game onto another path, so one seed's ratio mixes the change's
-effect with the chaos it sets off.
-- Results now repeat exactly, and seeds that come out identical between variants really are unaffected.
-- Still judge a change over many seeds, and still use more seeds for a small effect.
-- Pure rerun noise is gone, so a `base2` A/A row is no longer needed.
-- Sweeps run before 2026-12-13 mixed in rerun noise: their small effects (under ~5% income) were never measured and can now be re-run.
-- `order_check.py` baselines saved before 2026-12-13 used the old order: run `python order_check.py save` once.
+**Found on the way: a sim bug.** `GetUnitsInCylinder` treated every negative team as "all units", so the flak element's `ENEMY_UNITS`
+query found our own aircraft and the trucks aimed at them. The sim now handles -1 all, -2 mine, -3 allied, -4 enemy (and defines
+`Spring.ENEMY_UNITS` etc.). Seed 6 at 20:00: 2293 -> 2296.
+
+**Tools for order questions** (`ecosim/runner.lua`):
+- `ECOSIM_PAIRS_SHUFFLE=<n>`: a different, repeatable `pairs` order (shuffled by a private generator; `math.random` is untouched).
+  `ECOSIM_PAIRS_SHUFFLE_SITE=<file:line>,...` limits it to calls from those lines (the names `ECOSIM_PAIRS_STATS=1` prints as
+  `[PAIRS-SITE]`). Use it to see which loops' choices depend on visit order, and how far a game can swing on them.
+- `ECOSIM_STATE_DUMP=<file>`: every unit's id, position, build progress and hp once a game-second, to find where two runs part
+  (the order dump only shows where the orders part).
+
+**What a comparison still has to deal with:** a change still moves a game onto another path. With order alone shuffled, seed 6
+reaches 1621-2796 at 20:00 (identical to 12:00), so one seed's ratio mixes the change's effect with the chaos it sets off.
+- Results repeat exactly, and seeds that come out identical between variants really are unaffected.
+- Judge a change over many seeds (24+ for a 5% effect: the per-seed log sd of a change's ratio at 20:00 is ~0.2).
+- A `base2` A/A row is no longer needed.
+- Sweeps run before 2026-12-13 mixed in rerun noise: their small effects (under ~5% income) were never measured.
+- `order_check.py` baselines saved before 2026-12-13 used the old order and the JIT: run `python order_check.py save` once.
+- See "Order-sensitive choices" in `knowledge/bots/core_v5_2026-12-12.md` for what the swings are made of.
 
 ## What the sim models (ecosim/world.lua; constants with sources in ecosim/physics.lua)
 

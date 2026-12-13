@@ -417,6 +417,7 @@ LT.CFG = {
     NC_PARK_STEP      = 0.1,           -- ... parked / unparked this share at a time ...
     NC_PARK_LOW_S     = 5,             -- ... more while the bank holds under this many seconds of income ...
     NC_PARK_FLOAT_S   = 20,            -- ... fewer while it holds over this many
+    NC_PARK_RETRO     = false,         -- ... and a block being retrofitted counts as work, so the nanos round it are lent out last (2026-12-13: parking looked only at the build fronts, so the oldest nanos, round the first retrofits, went to the army labs first; seed 6: the first fusion took 2:40 instead of 0:24.  Over 24 seeds: fusions built 47 -> 35 s, mohos 20 -> 15 s, but income at 20:00 x0.99: null, off)
     NC_RECLAIM_NANOS  = true,          -- T2: nanos whose blocks are all finished are reclaimed (frees unit cap)
     NC_LAB_NANOS      = 4,             -- ... except this many nearest each T2 air lab of the block
     NC_RECLAIM_BATCH  = 20,            -- ... at most this many started per look (every 10 s)

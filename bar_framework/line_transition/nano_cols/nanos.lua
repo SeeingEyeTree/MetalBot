@@ -179,6 +179,11 @@ function M.Install(X)
                 work[#work + 1] = (f.kind == "nano") and nc.L.NanoA(r) or nc.L.RowA(r)
             end
         end
+        if K.NC_PARK_RETRO then
+            for _, b in pairs(nc.blocks) do
+                if b.state == "retro" then work[#work + 1] = nc.L.RowA(b.r) end
+            end
+        end
         local function Dist(id)
             local a, best = nc.nanos[id].a, math.huge
             for _, w in ipairs(work) do best = math.min(best, math.abs(a - w)) end
