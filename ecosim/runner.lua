@@ -14,33 +14,93 @@ return function(args)
     if args.sink then P.SINK.on = true end
     P.SEED = args.seed or 1
     math.randomseed(args.seed or 1)
-    if os.getenv and os.getenv("ECOSIM_ORDER_DUMP") then
-        -- order dumps are diffed between two runs: make `pairs` visit keys in a fixed order (LuaJIT randomises string-hash
-        -- order per process, which otherwise changes tie-breaks between runs).  Slower; only for refactor checks.
-        local rawpairs, rank = pairs, { number = 1, string = 2, boolean = 3 }
+    -- DETERMINISTIC ITERATION (2026-12-13).  LuaJIT seeds its string hash from OS randomness per Lua state, and hashes table /
+    -- function keys by address (ASLR, and the allocator's randomised mmap hints), so `pairs` visits string- and object-keyed
+    -- tables in a different order in every process.  Any loop that keeps "the first / best" with a tie, or acts in visit order,
+    -- then makes a different choice, and the run diverges: the same bot + seed gave income at 20:00 of 1709-2483.  Numbers and
+    -- booleans hash by value, so a table whose keys are all numbers / booleans already iterates the same way in every run (given
+    -- the same history): it is passed through untouched (fast).  Any other table's keys are sorted (numbers < strings <
+    -- booleans < the rest).  Table / function keys have no order of their own: they are ranked by when `pairs` first met them,
+    -- numbered in the engine's walk order, so a table that gains several new object keys between two walks is NOT guaranteed
+    -- repeatable (none occur in CORE_v5: ECOSIM_PAIRS_STATS shows the sites if a run ever stops repeating).  ECOSIM_NONDETERMINISTIC=1 turns it off (the engine's own order, for comparison); ECOSIM_PAIRS_STATS=1 prints how
+    -- many pairs() calls took which path and where object keys were met.
+    if not (os.getenv and os.getenv("ECOSIM_NONDETERMINISTIC")) then
+        local rawpairs, rawnext, type, sort = pairs, next, type, table.sort
+        local RANK = { number = 1, string = 2, boolean = 3 }
+        local seq, nseq = setmetatable({}, { __mode = "k" }), 0      -- object key -> first-seen number
+        local stats = (os.getenv and os.getenv("ECOSIM_PAIRS_STATS")) and { fast = 0, sorted = 0, objects = 0, sites = {} } or nil
         local function less(a, b)
             local ta, tb = type(a), type(b)
-            if ta ~= tb then return (rank[ta] or 9) < (rank[tb] or 9) end
+            if ta ~= tb then return (RANK[ta] or 9) < (RANK[tb] or 9) end
             if ta == "number" or ta == "string" then return a < b end
-            return false
+            if ta == "boolean" then return (not a) and b end
+            return seq[a] < seq[b]
         end
-        pairs = function(t)
-            local mt = getmetatable(t)
-            if mt and mt.__pairs then return rawpairs(t) end
-            local keys, n, sortable = {}, 0, true
-            for k in rawpairs(t) do
-                n = n + 1; keys[n] = k
-                if type(k) ~= "number" and type(k) ~= "string" then sortable = false end
-            end
-            if not sortable then return rawpairs(t) end
-            table.sort(keys, less)
-            local i = 0
+        local function iter(keys)
+            local i, t = 0, keys.t
             return function()
                 i = i + 1
                 local k = keys[i]
                 if k == nil then return nil end
                 return k, t[k]
-            end, t, nil
+            end
+        end
+        pairs = function(t)
+            local mt = getmetatable(t)
+            if mt and mt.__pairs then return rawpairs(t) end
+            local keys, n, kind = nil, 0, 0           -- kind: 0 numbers / booleans only, 1 + strings, 2 + objects
+            for k in rawnext, t do
+                local tk = type(k)
+                if tk == "string" then
+                    if kind < 1 then kind = 1 end
+                elseif tk ~= "number" and tk ~= "boolean" then
+                    kind = 2
+                end
+                n = n + 1
+            end
+            if kind == 0 then
+                if stats then stats.fast = stats.fast + 1 end
+                return rawnext, t, nil
+            end
+            keys = { t = t }
+            local objs
+            n = 0
+            for k in rawnext, t do
+                n = n + 1; keys[n] = k
+                local tk = type(k)
+                if tk ~= "number" and tk ~= "string" and tk ~= "boolean" and not seq[k] then
+                    objs = objs or {}; objs[#objs + 1] = k
+                end
+            end
+            if objs then
+                -- unseen object keys get the next numbers in the order this walk met them (repeatable only if one is new per walk)
+                for _, k in ipairs(objs) do nseq = nseq + 1; seq[k] = nseq end
+                if stats then
+                    stats.objects = stats.objects + 1
+                    local info = debug.getinfo(2, "Sl")
+                    local site = info and (info.short_src .. ":" .. (info.currentline or 0)) or "?"
+                    stats.sites[site] = (stats.sites[site] or 0) + #objs
+                end
+            end
+            if stats then stats.sorted = stats.sorted + 1 end
+            if kind == 1 then
+                local allStr = true
+                for i = 1, n do if type(keys[i]) ~= "string" then allStr = false; break end end
+                if allStr then sort(keys) else sort(keys, less) end
+            else
+                sort(keys, less)
+            end
+            return iter(keys)
+        end
+        if stats then
+            ECOSIM_PAIRS_STATS_REPORT = function()
+                local rows = {}
+                for site, n in rawpairs(stats.sites) do rows[#rows + 1] = { site, n } end
+                sort(rows, function(a, b) return a[2] > b[2] end)
+                local out = { string.format("[PAIRS] fast %d, sorted %d, with new object keys %d", stats.fast, stats.sorted, stats.objects) }
+                for i = 1, math.min(25, #rows) do out[#out + 1] = string.format("[PAIRS]   %6d object keys first met at %s", rows[i][2], rows[i][1]) end
+                return table.concat(out, "\n")
+            end
         end
     end
 
@@ -280,5 +340,6 @@ return function(args)
         prof = { wall = os.clock() - wall0, callin = prof.callin, step = prof.step, orders = prof.orders,
                  minute_wall = minuteWall, orders_given = W.ordersGiven or 0, scans = Spring and Spring.__scans },
     }
+    if ECOSIM_PAIRS_STATS_REPORT then io.stderr:write(ECOSIM_PAIRS_STATS_REPORT() .. "\n") end
     return result
 end

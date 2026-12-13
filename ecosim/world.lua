@@ -523,7 +523,7 @@ end
 W.PStr = PStr
 
 -- ECOSIM_ORDER_DUMP=<file>: append every accepted order (frame, unit, cmd, params) -- diff two dumps to prove a refactor
--- changed nothing (CLAUDE.md "Checking a refactor").
+-- changed nothing (CLAUDE.md "Checking a refactor").  Runs are repeatable by default (runner.lua's deterministic pairs).
 local orderDump = os.getenv and os.getenv("ECOSIM_ORDER_DUMP")
 local orderDumpFile
 function W.GiveOrder(id, cmd, params, opts)

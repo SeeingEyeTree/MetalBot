@@ -4,8 +4,9 @@
     python order_check.py check             # run them again and diff against the baseline (exit 1 on any difference)
     python order_check.py check --only STANCE_ECO2
 
-Each scenario is one eco_sim.py vacuum game (ECOSIM_ORDER_DUMP makes the sim write every accepted order and use a fixed `pairs`
-order, so two runs of identical code give identical streams).  Baselines live in ecosim/_dump/ (not committed).
+Each scenario is one eco_sim.py vacuum game (ECOSIM_ORDER_DUMP makes the sim write every accepted order; the sim's deterministic
+`pairs`, on in every run since 2026-12-13 (ecosim/runner.lua), makes two runs of identical code give identical streams).  Baselines
+live in ecosim/_dump/ (not committed).  Baselines saved before 2026-12-13 used the old sort-every-table order: run `save` again once.
 """
 import argparse, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor

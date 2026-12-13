@@ -20,22 +20,37 @@ Kept on disk (git-ignored): every sweep's `sweep.json` (all summaries) plus the 
 tune4/c10_if14 (= STANCE_ECO2), sinkeco2/eco2 and base/ (the calibrated baseline); the rest was pruned (~1.6 GB).  Each run writes `ecosim/runs/<tag>/run.json` (timeline every 10 s, unit snapshots every minute, events, the bot's whole echo log,
 Lua errors, missing-API list, `blocked_by`) and `log.txt`.  Tests: `python tests/test_ecosim.py` (physics checks).
 
-### Noise: a rerun is NOT identical (measured 2026-12-12)
+### Determinism (fixed 2026-12-13)
 
-LuaJIT orders string-keyed tables differently per process (see `ecosim/runner.lua`), so the same bot, seed and config lands on one of a few
-distinct outcomes: CORE_v5 seed 6 gave income at 20:00 of 2483, 2293, 1709, 1709, 1709 over five sweeps; seed 12 2005 / 1455. A `--set` that
-changes nothing (`EP_CON_FORCE=true`, already on) is one more such draw. From 5 replicates x 16 seeds of CORE_v5 (24 min, `--sink`):
+**Every eco_sim run is now exactly repeatable:** the same bot, config and seed give the same orders and the same numbers, whatever
+else runs at the same time.
+- **Checked:** 3 parallel runs of CORE_v5 seed 6 (24 min, `--sink`) gave byte-identical order streams (md5).
+- **Checked:** a sweep of `base`, a second `base2` and a no-op override (`EP_CON_FORCE=true`, already on), over seeds 1-8, gave identical summaries; only `wall` differs.
 
-| metric | per-run log sd | 2 se of a 16-seed paired geomean (one run each side) |
-|---|---|---|
-| inc20 | 0.073 | x1.053 |
-| mused | 0.054 | x1.039 |
-| dragon_end | 0.127 | x1.094 |
+**What it was:** LuaJIT's `pairs` order changed from process to process.
+- **String keys:** LuaJIT 2.1 seeds its string hash from OS randomness for every new Lua state (`LUAJIT_SECURITY_STRHASH`, `lj_prng_seed_secure`).
+- **Table / function keys:** these hash by memory address, which moves with ASLR and the allocator's PRNG-randomised mmap hints. (Checked: with `setarch -R`, object-key order was stable and string-key order was not.)
+- **The effect:** any loop that keeps the first of equal candidates, or acts in visit order, chose differently, and the run diverged.
+  - Before the fix: CORE_v5 seed 6 gave income at 20:00 of 2483, 2293, 1709, 1709, 1709 in five sweeps.
+  - Before the fix: a no-op `--set` gave Dragons x0.94, 0/16.
+  - The measured noise floor of a 16-seed paired sweep was ~5% income / ~4% metal spent / ~9% Dragons.
+- **The bot code itself** reads no clock and seeds no RNG; `math.randomseed(seed)` in the runner is the only seed.
 
-So a 16-seed sweep shows nothing smaller than ~5% income / ~4% metal spent / ~9% Dragons. Seeds that come out byte-identical between two
-variants only drew the same order; they are not evidence the change did nothing. For a smaller effect, run more seeds (32+) or repeat the
-base in the same sweep (a second `base2: {}` variant gives an A/A row to read the noise off). `ECOSIM_ORDER_DUMP` fixes the order but
-then every variant is one arbitrary draw, which is no less noisy.
+**The fix** (`ecosim/runner.lua`, on by default) replaces the global `pairs` the widgets see:
+- **Tables with only number / boolean keys are passed through.** Those hash by value, so their order already depends only on their history. This covers 99% of calls: 7.8M of 7.9M in a 14-min CORE_v5 game.
+- **Every other table's keys are sorted.** All-string keys sort natively; mixed keys go numbers < strings < booleans < objects.
+- **Object keys** are ranked by when they were first seen. None occur in CORE_v5 today (`ECOSIM_PAIRS_STATS=1` prints the counts and the sites where object keys turn up; check it if a run ever repeats imperfectly).
+- **Cost:** none measurable (16.8 s against 19.0 s for the same 14-min run). The old `ECOSIM_ORDER_DUMP` sort-everything mode cost x1.7.
+- `next()` is left alone: the framework uses it only for emptiness checks.
+- `ECOSIM_NONDETERMINISTIC=1` restores the engine order, for comparison.
+
+**What a comparison still has to deal with:** a change still moves a game onto another path, so one seed's ratio mixes the change's
+effect with the chaos it sets off.
+- Results now repeat exactly, and seeds that come out identical between variants really are unaffected.
+- Still judge a change over many seeds, and still use more seeds for a small effect.
+- Pure rerun noise is gone, so a `base2` A/A row is no longer needed.
+- Sweeps run before 2026-12-13 mixed in rerun noise: their small effects (under ~5% income) were never measured and can now be re-run.
+- `order_check.py` baselines saved before 2026-12-13 used the old order: run `python order_check.py save` once.
 
 ## What the sim models (ecosim/world.lua; constants with sources in ecosim/physics.lua)
 
